@@ -4,6 +4,7 @@ import remarkGfm from "remark-gfm";
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import {
   ArrowUp,
   Plus,
@@ -11,42 +12,51 @@ import {
   Mic,
   MoreHorizontal,
   RotateCcw,
-  Lightbulb,
   Users,
   Rocket,
   UserRound,
+  ExternalLink,
+  RefreshCw,
 } from "lucide-react";
 
 import NovaSplash from "./comp/BotSplash";
-import { chatWithAI } from "@/app/services/chatBot.service";
+import { chatWithAI, BotUser } from "@/app/services/chatBot.service";
 import MaintenanceState from "./comp/Maintainance";
+import { authStore } from "@/app/store/authStore";
 
 type Message = {
   id: number;
   role: "user" | "assistant";
   content: string;
+  users?: BotUser[];
+  archetype?: string | null;
 };
 
 const suggestions = [
   {
-    icon: UserRound,
-    title: "Improve my profile",
-    text: "Make my founder profile stronger",
-  },
-  {
     icon: Users,
-    title: "Find my co-founder",
-    text: "Help me find the right match",
+    title: "People from any background",
+    text: "Show co-founders across various archetypes",
+    prompt: "Provide people from any background based on their archetype",
   },
   {
     icon: Rocket,
-    title: "Validate my idea",
-    text: "Let's evaluate my startup idea",
+    title: "Find Tech Innovators",
+    text: "Connect with builders, engineers & developers",
+    prompt: "Show me people with tech innovator or builder archetype",
   },
   {
-    icon: Lightbulb,
-    title: "What should I do next?",
-    text: "Give me my next best move",
+    icon: Sparkles,
+    title: "Find Growth Hackers",
+    text: "Connect with marketing & traction specialists",
+    prompt: "Show me people with growth hacker or marketing archetype",
+  },
+  {
+    icon: UserRound,
+    title: "Improve my profile",
+    text: "Make my founder profile stand out",
+    prompt:
+      "How can I improve my founder profile to attract the best co-founder?",
   },
 ];
 
@@ -58,6 +68,8 @@ export default function AIPage() {
   const [maintenanceMode, setMaintenanceMode] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const { user } = authStore();
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -97,23 +109,26 @@ export default function AIPage() {
       const response = await chatWithAI({
         message,
         history,
+        userId: user?._id,
       });
 
       const assistantMessage: Message = {
         id: Date.now() + 1,
         role: "assistant",
         content: response.reply || "I couldn't generate a response right now.",
+        users: response.users || [],
+        archetype: response.archetype || null,
       };
 
       setMessages((prev) => [...prev, assistantMessage]);
     } catch (error) {
-      setMaintenanceMode(true);
       console.error("AI Chat Error:", error);
 
       const assistantMessage: Message = {
         id: Date.now() + 1,
         role: "assistant",
-        content: "Sorry, I'm unable to connect to the Co-Finder AI right now.",
+        content:
+          "Sorry, I had trouble reaching the AI assistant. Please try sending your message again or ask for people by archetype.",
       };
 
       setMessages((prev) => [...prev, assistantMessage]);
@@ -188,17 +203,32 @@ export default function AIPage() {
             </p>
 
             <div className="space-y-1">
-              <button className="flex w-full items-center gap-3 rounded-xl bg-zinc-950 px-3 py-2.5 text-left text-sm text-white">
+              <button
+                onClick={resetChat}
+                className="flex w-full items-center gap-3 rounded-xl bg-zinc-950 px-3 py-2.5 text-left text-sm text-white"
+              >
                 <Sparkles className="h-4 w-4" />
                 Co-Finder AI
               </button>
 
-              <button className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-zinc-500 transition hover:bg-zinc-50 hover:text-zinc-900">
+              <button
+                onClick={() =>
+                  sendMessage(
+                    "Provide people from any background based on their archetype",
+                  )
+                }
+                className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-zinc-500 transition hover:bg-zinc-50 hover:text-zinc-900"
+              >
                 <Users className="h-4 w-4" />
                 Co-founder matching
               </button>
 
-              <button className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-zinc-500 transition hover:bg-zinc-50 hover:text-zinc-900">
+              <button
+                onClick={() =>
+                  sendMessage("Help me validate and brainstorm my startup idea")
+                }
+                className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-zinc-500 transition hover:bg-zinc-50 hover:text-zinc-900"
+              >
                 <Rocket className="h-4 w-4" />
                 Startup ideas
               </button>
@@ -216,8 +246,8 @@ export default function AIPage() {
             </div>
 
             <p className="mt-2 text-[11px] leading-5 text-zinc-400">
-              Ask Nova about your profile, startup, co-founder search or next
-              move.
+              Ask Nova about your profile, startup, co-founder search, or people
+              by archetype.
             </p>
           </div>
         </aside>
@@ -269,6 +299,7 @@ export default function AIPage() {
                 onClick={resetChat}
                 className="flex h-9 w-9 items-center justify-center rounded-xl text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-900"
                 aria-label="New conversation"
+                title="Reset conversation"
               >
                 <RotateCcw className="h-4 w-4" />
               </button>
@@ -332,9 +363,9 @@ export default function AIPage() {
                       </h2>
 
                       <p className="mt-4 max-w-[440px] text-[13px] leading-6 text-zinc-400 sm:text-sm">
-                        Think of me as your founder copilot. I can help you find
-                        the right co-founder, improve your profile and make
-                        smarter startup decisions.
+                        Think of me as your founder copilot. Ask me to find
+                        people from any background, match by archetype, or
+                        improve your profile.
                       </p>
                     </div>
 
@@ -349,7 +380,7 @@ export default function AIPage() {
                         return (
                           <button
                             key={item.title}
-                            onClick={() => sendMessage(item.title)}
+                            onClick={() => sendMessage(item.prompt)}
                             className="group flex min-h-[82px] items-center gap-4 rounded-2xl border border-zinc-200 bg-white px-4 text-left transition duration-200 hover:-translate-y-0.5 hover:border-zinc-300 hover:shadow-[0_8px_30px_rgba(0,0,0,0.06)] active:scale-[0.99]"
                           >
                             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-zinc-950 text-white transition group-hover:scale-105">
@@ -404,16 +435,114 @@ export default function AIPage() {
                             className={
                               isUser
                                 ? "max-w-[82%] rounded-[20px] rounded-br-md bg-zinc-950 px-4 py-3 text-[13px] leading-6 text-white sm:max-w-[70%]"
-                                : "max-w-[88%] pt-1 text-[13px] leading-6 text-zinc-700 sm:max-w-[75%]"
+                                : "max-w-[92%] pt-1 text-[13px] leading-6 text-zinc-700 sm:max-w-[85%]"
                             }
                           >
                             {isUser ? (
                               message.content
                             ) : (
-                              <div className="prose prose-sm max-w-none text-[13px] leading-7 text-zinc-700 prose-headings:mb-3 prose-headings:mt-5 prose-headings:font-semibold prose-headings:text-zinc-950 prose-p:my-3 prose-p:leading-7 prose-ul:my-3 prose-ul:list-disc prose-ul:pl-6 prose-ol:my-3 prose-ol:list-decimal prose-ol:pl-6 prose-li:my-1.5 prose-li:pl-1 prose-strong:font-semibold prose-strong:text-zinc-950 prose-a:text-blue-600 prose-a:underline">
-                                <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                                  {message.content}
-                                </ReactMarkdown>
+                              <div className="space-y-4">
+                                {message.users && message.users.length > 0 ? (
+                                  <p className="text-[13px] leading-6 text-zinc-600">
+                                    Here are a few founders you might want to
+                                    connect with.
+                                  </p>
+                                ) : (
+                                  <div className="prose prose-sm max-w-none text-[13px] leading-7 text-zinc-700 prose-headings:mb-2 prose-headings:mt-3 prose-headings:font-semibold prose-headings:text-zinc-950 prose-p:my-2 prose-p:leading-6 prose-ul:my-2 prose-ul:list-disc prose-ul:pl-5 prose-ol:my-2 prose-ol:list-decimal prose-ol:pl-5 prose-li:my-1 prose-strong:font-semibold prose-strong:text-zinc-950 prose-a:text-zinc-950 prose-a:font-semibold prose-a:underline">
+                                    <ReactMarkdown
+                                      remarkPlugins={[remarkGfm]}
+                                      components={{
+                                        h1: ({ children }) => (
+                                          <h3 className="text-base font-semibold">
+                                            {children}
+                                          </h3>
+                                        ),
+                                        h2: ({ children }) => (
+                                          <h3 className="text-sm font-semibold">
+                                            {children}
+                                          </h3>
+                                        ),
+                                        h3: ({ children }) => (
+                                          <h4 className="text-sm font-semibold">
+                                            {children}
+                                          </h4>
+                                        ),
+                                        a: ({ href, children }) => {
+                                          if (
+                                            href?.includes("/user-profile/")
+                                          ) {
+                                            return (
+                                              <Link
+                                                href={href}
+                                                className="font-semibold underline"
+                                              >
+                                                {children}
+                                              </Link>
+                                            );
+                                          }
+
+                                          return (
+                                            <a
+                                              href={href}
+                                              target="_blank"
+                                              rel="noopener noreferrer"
+                                            >
+                                              {children}
+                                            </a>
+                                          );
+                                        },
+                                        p: ({ children }) => (
+                                          <p className="my-2">{children}</p>
+                                        ),
+                                      }}
+                                    >
+                                      {message.content}
+                                    </ReactMarkdown>
+                                  </div>
+                                )}
+
+                                {/* Co-Founder Recommendation Cards */}
+                                {message.users && message.users.length > 0 && (
+                                  <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    {message.users
+                                      .slice(0, 4)
+                                      .map((profile) => (
+                                        <Link
+                                          key={profile._id}
+                                          href={`/user-profile/${profile._id}`}
+                                          className="group flex items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-4 transition-all duration-200 hover:border-zinc-400 hover:bg-zinc-50"
+                                        >
+                                          <div className="flex min-w-0 items-center gap-3">
+                                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-zinc-950 text-sm font-semibold text-white">
+                                              {(
+                                                profile.displayName ||
+                                                profile.name ||
+                                                "F"
+                                              )
+                                                .charAt(0)
+                                                .toUpperCase()}
+                                            </div>
+
+                                            <div className="min-w-0">
+                                              <h4 className="truncate text-sm font-semibold text-zinc-950">
+                                                {profile.displayName ||
+                                                  profile.name ||
+                                                  "Founder"}
+                                              </h4>
+
+                                              <span className="mt-1 inline-block text-[11px] font-medium text-zinc-500">
+                                                {profile.archetype || "Founder"}
+                                              </span>
+                                            </div>
+                                          </div>
+
+                                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-zinc-200 text-zinc-400 transition-all group-hover:border-zinc-950 group-hover:bg-zinc-950 group-hover:text-white">
+                                            <ExternalLink className="h-3.5 w-3.5" />
+                                          </div>
+                                        </Link>
+                                      ))}
+                                  </div>
+                                )}
                               </div>
                             )}
                           </div>
@@ -461,14 +590,16 @@ export default function AIPage() {
           {/* INPUT AREA */}
           {/* ================================================= */}
 
-          <div className="pointer-events-none  absolute inset-x-0 bottom-0 bg-gradient-to-t from-white via-white/95 to-transparent px-3 pb-3 pt-12 sm:px-6 sm:pb-5 mb-20 ">
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 mb-20 bg-gradient-to-t from-white via-white/95 to-transparent px-3 pb-3 pt-12 sm:px-6 sm:pb-5">
             <div className="pointer-events-auto mx-auto w-full max-w-3xl">
               <div className="rounded-[24px] border border-zinc-200 bg-white p-2 shadow-[0_10px_40px_rgba(0,0,0,0.08)] transition focus-within:border-zinc-300 focus-within:shadow-[0_12px_45px_rgba(0,0,0,0.1)]">
                 <div className="flex items-end gap-2">
-                  {/* Plus */}
+                  {/* Plus / Reset */}
                   <button
+                    onClick={resetChat}
                     className="mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-900"
-                    aria-label="Add"
+                    aria-label="New chat"
+                    title="New chat"
                   >
                     <Plus className="h-4 w-4" />
                   </button>
@@ -480,7 +611,7 @@ export default function AIPage() {
                     onChange={(e) => setInput(e.target.value)}
                     onKeyDown={handleKeyDown}
                     rows={1}
-                    placeholder="Ask Nova anything..."
+                    placeholder="Ask Nova to find people by archetype or background..."
                     className="max-h-32 min-h-[38px] flex-1 resize-none bg-transparent px-1 py-2 text-[13px] leading-5 text-zinc-900 outline-none placeholder:text-zinc-400"
                   />
 
@@ -511,7 +642,8 @@ export default function AIPage() {
               </div>
 
               <p className="mt-2 text-center text-[9px] text-zinc-400">
-                Nova can make mistakes. Verify important information.
+                Nova connects directly to Co-Finder members to help you discover
+                the right co-founder.
               </p>
             </div>
           </div>

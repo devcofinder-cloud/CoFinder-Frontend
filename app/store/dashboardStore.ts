@@ -91,6 +91,7 @@ export interface User {
   age: number;
   gender: string;
   archetype: string;
+  about?: string;
   completionStatus: number;
   role: string;
   createdAt: string;

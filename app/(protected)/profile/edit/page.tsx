@@ -190,16 +190,22 @@ const handleCroppedImage = (file: File, preview: string) => {
 
         await updateProfile({
           name: formData.name,
+
+
+          about: formData.bio,
           profileImage: selectedAvatar,
           profileImageType: "avatar",
         });
       } else {
         const payload: {
           name: string;
+          about?: string;
           profileImageType: "image";
           profileImage?: File;
         } = {
           name: formData.name,
+
+          about: formData.bio,
           profileImageType: "image",
         };
 
@@ -214,6 +220,7 @@ const handleCroppedImage = (file: File, preview: string) => {
         await updateProfessionalProfile({
           currentRole: formData.role,
           about: formData.bio,
+
           socialLinks: {
             portfolio: formData.website,
             github: formData.github,

@@ -419,7 +419,7 @@ const viewRecordedRef = useRef(false);
                 <BioBlocks
                   a={{
                     title: "About Me",
-                    body: "Build meaningful connections by understanding how this person works, communicates, and collaborates with others.",
+                    body: user?.about || professionalProfile?.about || "Build meaningful connections by understanding how this person works, communicates, and collaborates with others.",
                   }}
                   b={{
                     title: "Working Style",

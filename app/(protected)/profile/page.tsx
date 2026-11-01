@@ -531,7 +531,7 @@ export default function ProfilePage() {
                 <BioBlocks
                   a={{
                     title: "About Me",
-                    body: "Build your profile to tell potential co-founders more about your working style, personality, and goals.",
+                    body: user?.about || user?.bio || professionalProfile?.about || "Build your profile to tell potential co-founders more about your working style, personality, and goals.",
                   }}
                   b={{
                     title: "Profile Status",

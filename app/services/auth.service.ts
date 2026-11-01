@@ -78,6 +78,7 @@ export interface UpdatePayload {
   location?: string;
   age?: number;
   gender?: string;
+  about?: string;
   profileImage?: File | string;
   profileImageType?: "avatar" | "image";
 }
@@ -187,6 +188,10 @@ export const editProfile = async (data: UpdatePayload) => {
 
   if (data.gender !== undefined) {
     formData.append("gender", data.gender);
+  }
+
+  if (data.about !== undefined) {
+    formData.append("about", data.about);
   }
 
   if (data.profileImage !== undefined) {
