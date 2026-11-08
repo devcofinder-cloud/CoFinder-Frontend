@@ -27,12 +27,7 @@ import {
   X,
   File,
 } from "lucide-react";
-import {
-  FaDiscord,
-  FaGithub,
-  FaLinkedin,
-  FaTwitter
-} from 'react-icons/fa'
+import { FaDiscord, FaGithub, FaLinkedin, FaTwitter } from "react-icons/fa";
 import { authStore } from "@/app/store/authStore";
 import { useRouter } from "next/navigation";
 import MyPostsPage from "../create-post/page";
@@ -117,8 +112,6 @@ const initialIdeas = [
   },
 ];
 
-
-
 /* ------------------------------------------------------------------ */
 /* Main Component                                                     */
 /* ------------------------------------------------------------------ */
@@ -141,26 +134,42 @@ export default function ProfilePage() {
 
   const appRouter = useRouter();
 
- 
-
-  const { user, loading, fetchProfile, fetchProfessionalProfile, professionalProfile, professionalProfileLoading } = authStore();
-
-
-
+  const {
+    user,
+    loading,
+    fetchProfile,
+    fetchProfessionalProfile,
+    professionalProfile,
+    professionalProfileLoading,
+  } = authStore();
 
   useEffect(() => {
     fetchProfile();
-    fetchProfessionalProfile()
+    fetchProfessionalProfile();
   }, []);
 
-
   const links = [
-  { icon: FaTwitter, label: "X", href: professionalProfile?.socialLinks?.twitter },
-  { icon: FaGithub, label: "GitHub", href: professionalProfile?.socialLinks?.github },
-  { icon: FaLinkedin, label: "LinkedIn", href: professionalProfile?.socialLinks?.linkedin },
-  { icon: FaDiscord, label: "Website", href: professionalProfile?.socialLinks?.portfolio },
-];
-
+    {
+      icon: FaTwitter,
+      label: "X",
+      href: professionalProfile?.socialLinks?.twitter,
+    },
+    {
+      icon: FaGithub,
+      label: "GitHub",
+      href: professionalProfile?.socialLinks?.github,
+    },
+    {
+      icon: FaLinkedin,
+      label: "LinkedIn",
+      href: professionalProfile?.socialLinks?.linkedin,
+    },
+    {
+      icon: FaDiscord,
+      label: "Website",
+      href: professionalProfile?.socialLinks?.portfolio,
+    },
+  ];
 
   const handleEditProfile = () => {
     setIsEditMenuOpen(false);
@@ -332,7 +341,7 @@ export default function ProfilePage() {
                       </button>
 
                       <button
-                        onClick={()=>appRouter.push('/saved-posts')}
+                        onClick={() => appRouter.push("/saved-posts")}
                         className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold text-black transition hover:bg-neutral-100"
                       >
                         <File className="h-4 w-4" />
@@ -364,9 +373,7 @@ export default function ProfilePage() {
                   className="h-full w-full object-cover"
                 />
               ) : (
-                <span>
-                  {user?.name?.charAt(0)?.toUpperCase() || "👤"}
-                </span>
+                <span>{user?.name?.charAt(0)?.toUpperCase() || "👤"}</span>
               )}
             </div>
 
@@ -382,9 +389,7 @@ export default function ProfilePage() {
 
               {/* Email */}
               {user?.email && (
-                <p className="mt-3 text-xs text-neutral-500">
-                  {user.email}
-                </p>
+                <p className="mt-3 text-xs text-neutral-500">{user.email}</p>
               )}
 
               {/* Completion */}
@@ -432,9 +437,7 @@ export default function ProfilePage() {
                       color: isActive ? "#ffffff" : "#000000",
                     }}
                   >
-                    <span className="relative z-10">
-                      {tab}
-                    </span>
+                    <span className="relative z-10">{tab}</span>
 
                     {isActive && (
                       <motion.div
@@ -529,19 +532,9 @@ export default function ProfilePage() {
                 <TraitList traits={personalTraits} />
 
                 <BioBlocks
-                  a={{
-                    title: "About Me",
-                    body: user?.about || user?.bio || professionalProfile?.about || "Build your profile to tell potential co-founders more about your working style, personality, and goals.",
-                  }}
-                  b={{
-                    title: "Profile Status",
-                    body:
-                      user?.completionStatus === 100
-                        ? "Your profile is complete and ready to connect."
-                        : `Your profile is ${
-                            user?.completionStatus || 0
-                          }% complete. Complete your profile to improve your chances of finding the right co-founder.`,
-                  }}
+                  personalBio={user?.personalProfile?.bio || ""}
+                  professionalBio={user?.professionalProfile?.bio || ""}
+                  router={appRouter}
                 />
               </TabPanel>
             )}
@@ -559,16 +552,7 @@ export default function ProfilePage() {
 
                 <TraitList traits={professionalTraits} />
 
-                <BioBlocks
-                  a={{
-                    title: "My Superpower",
-                    body: "Turning a shaky MVP into something that ships. Bootstrapped two products from zero to first revenue.",
-                  }}
-                  b={{
-                    title: "What I'm Looking For",
-                    body: "A technical counterpart who trusts the numbers as much as the vision.",
-                  }}
-                />
+               
               </TabPanel>
             )}
 
@@ -579,8 +563,8 @@ export default function ProfilePage() {
             {activeTab === "Ideas" && (
               <TabPanel key="ideas">
                 <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                 <MyPostsPage/>
-                 </div>
+                  <MyPostsPage />
+                </div>
               </TabPanel>
             )}
           </AnimatePresence>
@@ -620,22 +604,14 @@ function SectionHeader({
 }) {
   return (
     <div className="mb-6">
-      <h2 className="text-3xl font-bold tracking-tight text-black">
-        {title}
-      </h2>
+      <h2 className="text-3xl font-bold tracking-tight text-black">{title}</h2>
 
-      <p className="mt-1 text-sm text-neutral-500">
-        {subtitle}
-      </p>
+      <p className="mt-1 text-sm text-neutral-500">{subtitle}</p>
     </div>
   );
 }
 
-function TabPanel({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+function TabPanel({ children }: { children: React.ReactNode }) {
   return (
     <motion.div
       initial={{
@@ -678,9 +654,7 @@ function TraitList({
           >
             <Icon className="h-5 w-5 shrink-0 text-black" />
 
-            <span className="text-sm font-semibold text-black">
-              {label}
-            </span>
+            <span className="text-sm font-semibold text-black">{label}</span>
           </div>
         ))}
       </div>
@@ -689,39 +663,57 @@ function TraitList({
 }
 
 function BioBlocks({
-  a,
-  b,
+  personalBio,
+  professionalBio,
+  router,
 }: {
-  a: {
-    title: string;
-    body: string;
-  };
-  b: {
-    title: string;
-    body: string;
-  };
+  personalBio?: string;
+  professionalBio?: string;
+  router: ReturnType<typeof useRouter>;
 }) {
   return (
     <div className="mt-6 flex flex-col gap-4">
-      {/* Light Card */}
-      <div className="rounded-3xl bg-neutral-100 p-8 text-black">
-        <p className="text-xs font-bold tracking-tight text-neutral-600">
-          {a.title}
-        </p>
+      {/* Personal Bio */}
+      <div className="rounded-3xl border border-black/10 bg-neutral-100 p-7 text-black">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-xs font-bold tracking-tight text-neutral-600">
+            Personal Profile
+          </p>
 
-        <p className="mt-3 text-lg font-bold leading-snug">
-          {a.body}
+          <button
+            onClick={() => router.push("/profile/bio")}
+            className="flex items-center gap-2 rounded-full border border-black/10 bg-white px-4 py-2 text-xs font-bold transition hover:bg-black hover:text-white"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+            Edit Bio
+          </button>
+        </div>
+
+        <p className="mt-4 whitespace-pre-wrap text-base font-semibold leading-relaxed">
+          {personalBio ||
+            "Tell potential co-founders about your personality, interests and what makes you unique."}
         </p>
       </div>
 
-      {/* Dark Card */}
-      <div className="rounded-3xl bg-black p-8 text-white">
-        <p className="text-xs font-bold tracking-tight text-neutral-400">
-          {b.title}
-        </p>
+      {/* Professional Bio */}
+      <div className="rounded-3xl bg-black p-7 text-white">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-xs font-bold tracking-tight text-neutral-400">
+            Professional Profile
+          </p>
 
-        <p className="mt-3 text-lg font-bold leading-snug">
-          {b.body}
+          <button
+            onClick={() => router.push("/profile/bio")}
+            className="flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-bold text-white transition hover:bg-white hover:text-black"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+            Edit Bio
+          </button>
+        </div>
+
+        <p className="mt-4 whitespace-pre-wrap text-base font-semibold leading-relaxed">
+          {professionalBio ||
+            "Share your professional journey, skills, experience and career goals."}
         </p>
       </div>
     </div>

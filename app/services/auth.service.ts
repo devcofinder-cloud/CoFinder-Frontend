@@ -233,3 +233,74 @@ export const joinWaitlist = async (email: string) => {
   const response = await api.post("/admin/waitlist/join", { email });
   return response.data;
 };
+
+
+export type ProfileType = "professional" | "personal";
+
+export interface ProfileQuestion {
+  _id: string;
+  question: string;
+  profileType: ProfileType;
+  order: number;
+  isActive: boolean;
+}
+
+export interface ProfileAnswer {
+  questionId: string;
+  answer: string;
+}
+
+export interface SaveProfileAnswersPayload {
+  profileType: ProfileType;
+  answers: ProfileAnswer[];
+}
+
+export interface GenerateBioPayload {
+  profileType: ProfileType;
+}
+
+export interface UpdateBioPayload {
+  profileType: ProfileType;
+  bio: string;
+}
+
+// Get Profile Questions
+export const getProfileQuestions = async (
+  profileType?: ProfileType,
+) => {
+  const response = await api.get("/profile-questions", {
+    params: profileType ? { profileType } : {},
+  });
+
+  return response.data;
+};
+
+// Save Profile Answers
+export const saveProfileAnswers = async (
+  data: SaveProfileAnswersPayload,
+) => {
+  const response = await api.post("/profile-questions/answers", data);
+
+  return response.data;
+};
+
+// Generate Profile Bio
+export const generateProfileBio = async (
+  data: GenerateBioPayload,
+) => {
+  const response = await api.post(
+    "/profile-questions/generate-bio",
+    data,
+  );
+
+  return response.data;
+};
+
+// Update Profile Bio
+export const updateProfileBio = async (
+  data: UpdateBioPayload,
+) => {
+  const response = await api.put("/profile-questions/bio", data);
+
+  return response.data;
+};

@@ -11,6 +11,7 @@ import {
   UpdatePayload,
 } from "../services/auth.service";
 
+
 interface User {
   _id: string;
   name: string;
@@ -29,12 +30,32 @@ interface User {
   completionStatus: number;
   about?: string;
   bio?: string;
+
+  personalProfile?: {
+    answers: {
+      questionId: string;
+      answer: string;
+    }[];
+    bio: string;
+    isCompleted: boolean;
+  };
+
+  professionalProfile?: {
+    answers: {
+      questionId: string;
+      answer: string;
+    }[];
+    bio: string;
+    isCompleted: boolean;
+  };
+
   socialLinks?: {
     portfolio?: string;
     github?: string;
     linkedin?: string;
     twitter?: string;
   };
+
   createdAt: string;
   updatedAt: string;
   __v: number;
