@@ -6,14 +6,17 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowUp,
   Award,
+  Ban,
   Bookmark,
   Briefcase,
   CheckCircle2,
   Clock,
+  Flag,
   Heart,
   HelpCircle,
   MessageCircle,
   MessageSquare,
+  MoreVertical,
   Rocket,
   Send,
   Users,
@@ -24,6 +27,12 @@ import {
 
 import { dashboardStore } from "@/app/store/dashboardStore";
 import { useChatStore } from "@/app/store/chatStore";
+import { useSafetyStore } from "@/app/store/safetyStore";
+import {
+  BlockConfirmModal,
+  ReportModal,
+} from "@/app/components/ui/SafetyModals";
+import CustomToast from "@/app/(protected)/explore/comp/CustomToast";
 import { FaDiscord, FaGithub, FaLinkedin, FaTwitter } from "react-icons/fa";
 import { recordProfileView } from "@/app/services/dashboard.service";
 
@@ -126,6 +135,23 @@ export default function UserProfilePage() {
 const viewRecordedRef = useRef(false);
 
   const { createNewConversation } = useChatStore();
+  const {
+    blockStatusMap,
+    blockingUserId,
+    fetchBlockStatus,
+    blockUser,
+    unblockUser,
+  } = useSafetyStore();
+
+  const [currentUserId, setCurrentUserId] = useState("");
+  const [safetyMenuOpen, setSafetyMenuOpen] = useState(false);
+  const [showBlockModal, setShowBlockModal] = useState(false);
+  const [showReportModal, setShowReportModal] = useState(false);
+  const [toast, setToast] = useState({
+    isOpen: false,
+    message: "",
+    type: "success" as "success" | "error",
+  });
 
   const [activeTab, setActiveTab] = useState<Tab>("Personal");
 
@@ -171,11 +197,24 @@ const viewRecordedRef = useRef(false);
 }, [userId]);
 
   useEffect(() => {
+    try {
+      const raw = localStorage.getItem("user");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        setCurrentUserId(String(parsed?._id || parsed?.id || ""));
+      }
+    } catch {
+      setCurrentUserId("");
+    }
+  }, []);
+
+  useEffect(() => {
     if (!userId) return;
 
     fetchProfileById(userId);
     fetchProfessionalProfileById(userId);
-  }, [userId, fetchProfileById]);
+    fetchBlockStatus(userId);
+  }, [userId, fetchProfileById, fetchBlockStatus]);
 
   const links = [
     {
@@ -264,9 +303,19 @@ const viewRecordedRef = useRef(false);
   }
 
   const { user } = userData;
+  const blockStatus = blockStatusMap[userId];
+  const isBlockedByMe = !!blockStatus?.isBlockedByMe;
+  const isBlockedEitherWay = !!blockStatus?.isBlocked;
+  const isOwnProfile = !!currentUserId && currentUserId === String(userId);
 
   return (
     <main className="min-h-screen overflow-x-hidden bg-white font-sans text-black antialiased selection:bg-black selection:text-white">
+      <CustomToast
+        isOpen={toast.isOpen}
+        message={toast.message}
+        type={toast.type}
+        onClose={() => setToast((prev) => ({ ...prev, isOpen: false }))}
+      />
       <div className="mx-auto grid max-w-6xl grid-cols-1 gap-10 px-6 py-12 lg:grid-cols-[360px_1fr] lg:py-20">
         {/* ===================================================== */}
         {/* PROFILE SIDEBAR                                      */}
@@ -288,6 +337,59 @@ const viewRecordedRef = useRef(false);
           className="sticky top-12 h-fit"
         >
           <div className="relative flex flex-col items-center rounded-3xl border border-black/10 bg-white p-8 shadow-sm">
+            {!isOwnProfile && (
+              <div className="absolute right-4 top-4">
+                <button
+                  type="button"
+                  onClick={() => setSafetyMenuOpen((prev) => !prev)}
+                  aria-label="User actions"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-black/10 bg-neutral-50 text-black transition hover:bg-black hover:text-white"
+                >
+                  <MoreVertical className="h-4 w-4" />
+                </button>
+
+                <AnimatePresence>
+                  {safetyMenuOpen && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-30"
+                        onClick={() => setSafetyMenuOpen(false)}
+                      />
+                      <motion.div
+                        initial={{ opacity: 0, scale: 0.95, y: -6 }}
+                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                        exit={{ opacity: 0, scale: 0.95, y: -6 }}
+                        transition={{ duration: 0.15 }}
+                        className="absolute right-0 top-11 z-40 w-48 overflow-hidden rounded-2xl border border-black/10 bg-white p-1.5 shadow-xl"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSafetyMenuOpen(false);
+                            setShowBlockModal(true);
+                          }}
+                          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-neutral-800 transition hover:bg-neutral-100"
+                        >
+                          <Ban className="h-4 w-4" />
+                          {isBlockedByMe ? "Unblock user" : "Block user"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSafetyMenuOpen(false);
+                            setShowReportModal(true);
+                          }}
+                          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-red-600 transition hover:bg-red-50"
+                        >
+                          <Flag className="h-4 w-4" />
+                          Report user
+                        </button>
+                      </motion.div>
+                    </>
+                  )}
+                </AnimatePresence>
+              </div>
+            )}
             {/* Avatar */}
 
             <div className="relative flex h-28 w-28 items-center justify-center overflow-hidden rounded-full border border-black/10 bg-neutral-100 text-4xl">
@@ -377,23 +479,42 @@ const viewRecordedRef = useRef(false);
 
             {/* Send Message */}
 
-            <button
-              onClick={handleSendMessage}
-              disabled={isSendingMessage}
-              className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-black py-3 text-xs font-bold tracking-wide text-white transition-all hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-70"
-            >
-              {isSendingMessage ? (
-                <>
-                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                  Opening Chat...
-                </>
-              ) : (
-                <>
-                  <Send className="h-4 w-4" />
-                  Send Message
-                </>
-              )}
-            </button>
+            {isBlockedEitherWay ? (
+              <div className="mt-6 w-full rounded-2xl border border-red-200 bg-red-50 p-3.5 text-center">
+                <p className="text-xs font-semibold text-red-700">
+                  {isBlockedByMe
+                    ? "You have blocked this user"
+                    : "You cannot message this user"}
+                </p>
+                {isBlockedByMe && (
+                  <button
+                    type="button"
+                    onClick={() => setShowBlockModal(true)}
+                    className="mt-2 rounded-full bg-black px-4 py-1.5 text-[11px] font-bold text-white transition hover:opacity-90"
+                  >
+                    Unblock user
+                  </button>
+                )}
+              </div>
+            ) : (
+              <button
+                onClick={handleSendMessage}
+                disabled={isSendingMessage}
+                className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-black py-3 text-xs font-bold tracking-wide text-white transition-all hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-70"
+              >
+                {isSendingMessage ? (
+                  <>
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                    Opening Chat...
+                  </>
+                ) : (
+                  <>
+                    <Send className="h-4 w-4" />
+                    Send Message
+                  </>
+                )}
+              </button>
+            )}
           </div>
         </motion.aside>
 
@@ -574,6 +695,50 @@ const viewRecordedRef = useRef(false);
           </AnimatePresence>
         </div>
       </div>
+
+      <BlockConfirmModal
+        isOpen={showBlockModal}
+        onClose={() => setShowBlockModal(false)}
+        userName={user?.displayName || user?.name || "this user"}
+        isBlocked={isBlockedByMe}
+        loading={blockingUserId === userId}
+        onConfirm={async () => {
+          const ok = isBlockedByMe
+            ? await unblockUser(userId)
+            : await blockUser(userId);
+          if (ok) {
+            setShowBlockModal(false);
+            setToast({
+              isOpen: true,
+              message: isBlockedByMe
+                ? `${user?.name || "User"} has been unblocked`
+                : `${user?.name || "User"} has been blocked`,
+              type: "success",
+            });
+          } else {
+            setToast({
+              isOpen: true,
+              message: "Failed to update block status",
+              type: "error",
+            });
+          }
+        }}
+      />
+
+      <ReportModal
+        isOpen={showReportModal}
+        onClose={() => setShowReportModal(false)}
+        reportedUserId={userId}
+        reportedUserName={user?.displayName || user?.name || "this user"}
+        targetType="user"
+        onSuccess={(msg) =>
+          setToast({
+            isOpen: true,
+            message: msg,
+            type: "success",
+          })
+        }
+      />
     </main>
   );
 }

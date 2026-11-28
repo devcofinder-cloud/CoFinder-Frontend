@@ -16,9 +16,17 @@ import {
   FileText,
   ThumbsUp,
   ThumbsDown,
+  Flag,
+  Ban,
 } from "lucide-react";
 
 import { dashboardStore } from "@/app/store/dashboardStore";
+import { useSafetyStore } from "@/app/store/safetyStore";
+import {
+  BlockConfirmModal,
+  ReportModal,
+} from "@/app/components/ui/SafetyModals";
+import CustomToast from "@/app/(protected)/explore/comp/CustomToast";
 import MediaViewer from "@/app/(protected)/chat/comp/MediaViewer";
 import PdfViewer from "@/app/(protected)/chat/comp/PdfViewer";
 
@@ -84,6 +92,18 @@ export default function PostDetailsPage() {
 
   const [pdfOpen, setPdfOpen] = useState(false);
   const [selectedPdf, setSelectedPdf] = useState<any>(null);
+
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [showReportModal, setShowReportModal] = useState(false);
+  const [showBlockModal, setShowBlockModal] = useState(false);
+  const [toast, setToast] = useState({
+    isOpen: false,
+    message: "",
+    type: "success" as "success" | "error",
+  });
+
+  const { blockStatusMap, blockingUserId, blockUser, unblockUser, fetchBlockStatus } =
+    useSafetyStore();
 
   useEffect(() => {
     const user = localStorage.getItem("user");
@@ -386,9 +406,17 @@ export default function PostDetailsPage() {
   }
 
   const author = post.author;
+  const isOwnPost = !!userId && !!author?._id && String(author._id) === String(userId);
+  const isAuthorBlocked = !!(author?._id && blockStatusMap[author._id]?.isBlockedByMe);
 
   return (
     <main className="min-h-screen bg-white">
+      <CustomToast
+        isOpen={toast.isOpen}
+        message={toast.message}
+        type={toast.type}
+        onClose={() => setToast((prev) => ({ ...prev, isOpen: false }))}
+      />
       {/* Header */}
       <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white/90 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-3xl items-center justify-between px-4">
@@ -406,12 +434,55 @@ export default function PostDetailsPage() {
             <p className="text-[10px] text-zinc-400">Founder Network</p>
           </div>
 
-          <button
-            type="button"
-            className="flex h-10 w-10 items-center justify-center rounded-full transition hover:bg-zinc-100"
-          >
-            <MoreHorizontal size={20} />
-          </button>
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                if (author?._id && !isOwnPost) {
+                  fetchBlockStatus(author._id);
+                  setMenuOpen((prev) => !prev);
+                }
+              }}
+              className="flex h-10 w-10 items-center justify-center rounded-full transition hover:bg-zinc-100"
+            >
+              <MoreHorizontal size={20} />
+            </button>
+
+            {menuOpen && author?._id && !isOwnPost && (
+              <>
+                <div
+                  className="fixed inset-0 z-20"
+                  onClick={() => setMenuOpen(false)}
+                />
+                <div className="absolute right-0 top-11 z-30 w-48 overflow-hidden rounded-2xl border border-zinc-200 bg-white p-1.5 shadow-xl">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setShowReportModal(true);
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-red-600 transition hover:bg-red-50"
+                  >
+                    <Flag size={14} />
+                    Report post
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setShowBlockModal(true);
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-zinc-800 transition hover:bg-zinc-100"
+                  >
+                    <Ban size={14} />
+                    {isAuthorBlocked
+                      ? `Unblock ${author?.name || "user"}`
+                      : `Block ${author?.name || "user"}`}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </header>
 
@@ -819,6 +890,55 @@ export default function PostDetailsPage() {
         url={pdfViewer.url}
         name={pdfViewer.name}
       />
+
+      {author?._id && !isOwnPost && (
+        <>
+          <ReportModal
+            isOpen={showReportModal}
+            onClose={() => setShowReportModal(false)}
+            reportedUserId={author._id}
+            reportedUserName={author.name || "this user"}
+            targetType="post"
+            postId={post._id}
+            onSuccess={(msg) =>
+              setToast({
+                isOpen: true,
+                message: msg,
+                type: "success",
+              })
+            }
+          />
+
+          <BlockConfirmModal
+            isOpen={showBlockModal}
+            onClose={() => setShowBlockModal(false)}
+            userName={author.name || "this user"}
+            isBlocked={isAuthorBlocked}
+            loading={blockingUserId === author._id}
+            onConfirm={async () => {
+              const ok = isAuthorBlocked
+                ? await unblockUser(author._id)
+                : await blockUser(author._id);
+              if (ok) {
+                setShowBlockModal(false);
+                setToast({
+                  isOpen: true,
+                  message: isAuthorBlocked
+                    ? `${author.name || "User"} has been unblocked`
+                    : `${author.name || "User"} has been blocked`,
+                  type: "success",
+                });
+              } else {
+                setToast({
+                  isOpen: true,
+                  message: "Failed to update block status",
+                  type: "error",
+                });
+              }
+            }}
+          />
+        </>
+      )}
     </main>
   );
 }

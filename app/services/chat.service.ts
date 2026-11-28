@@ -72,6 +72,11 @@ export interface Conversation {
   lastMessage?: string | Message;
   lastMessageAt?: string;
   lastSeen?: string;
+  blockStatus?: {
+    isBlockedByMe: boolean;
+    hasBlockedMe: boolean;
+    isBlocked: boolean;
+  };
 }
 
 export interface Pagination {

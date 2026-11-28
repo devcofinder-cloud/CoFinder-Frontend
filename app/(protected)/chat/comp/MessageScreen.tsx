@@ -20,6 +20,12 @@ import {
 
 import { Message } from "@/app/services/chat.service";
 import { useChatStore } from "@/app/store/chatStore";
+import { useSafetyStore } from "@/app/store/safetyStore";
+import {
+  BlockConfirmModal,
+  ReportModal,
+} from "@/app/components/ui/SafetyModals";
+import CustomToast from "@/app/(protected)/explore/comp/CustomToast";
 import MediaViewer from "./MediaViewer";
 import PdfViewer from "./PdfViewer";
 import ChatOptions from "./ChatOptions";
@@ -81,6 +87,22 @@ export default function MessageScreen({
   const messagesContainerRef = useRef<HTMLDivElement | null>(null);
 
   const [showChatOptions, setShowChatOptions] = useState<boolean>(false);
+  const [showBlockModal, setShowBlockModal] = useState(false);
+  const [showReportModal, setShowReportModal] = useState(false);
+  const [toast, setToast] = useState({
+    isOpen: false,
+    message: "",
+    type: "success" as "success" | "error",
+  });
+
+  const {
+    blockStatusMap,
+    blockingUserId,
+    fetchBlockStatus,
+    setBlockStatus,
+    blockUser,
+    unblockUser,
+  } = useSafetyStore();
 
   const [mediaViewer, setMediaViewer] = useState<{
     url: string;
@@ -311,10 +333,13 @@ export default function MessageScreen({
     socket.on(
       "message_error",
       (error: { success?: boolean; message?: string }) => {
-        console.error(
-          "Message error:",
-          error?.message || "Failed to send message",
-        );
+        const errMsg = error?.message || "Failed to send message";
+        console.error("Message error:", errMsg);
+        setToast({
+          isOpen: true,
+          message: errMsg,
+          type: "error",
+        });
       },
     );
 
@@ -632,6 +657,48 @@ export default function MessageScreen({
 
   const user = getOtherParticipant();
 
+  useEffect(() => {
+    if (activeConversation?.blockStatus && user?._id) {
+      setBlockStatus(String(user._id), activeConversation.blockStatus);
+    } else if (user?._id) {
+      fetchBlockStatus(String(user._id));
+    }
+  }, [
+    activeConversation?.blockStatus,
+    user?._id,
+    setBlockStatus,
+    fetchBlockStatus,
+  ]);
+
+  const blockStatus = user?._id ? blockStatusMap[String(user._id)] : undefined;
+  const isBlockedByMe = !!blockStatus?.isBlockedByMe;
+  const isConversationBlocked = !!blockStatus?.isBlocked;
+
+  const handleToggleBlock = async () => {
+    if (!user?._id) return;
+    const targetId = String(user._id);
+    const ok = isBlockedByMe
+      ? await unblockUser(targetId)
+      : await blockUser(targetId);
+
+    if (ok) {
+      setShowBlockModal(false);
+      setToast({
+        isOpen: true,
+        message: isBlockedByMe
+          ? `${user.name || "User"} has been unblocked`
+          : `${user.name || "User"} has been blocked`,
+        type: "success",
+      });
+    } else {
+      setToast({
+        isOpen: true,
+        message: "Failed to update block status",
+        type: "error",
+      });
+    }
+  };
+
   const formatTime = (date?: string) => {
     if (!date) return "";
 
@@ -739,16 +806,17 @@ export default function MessageScreen({
           </button>
 
           <ChatOptions
+            isBlocked={isBlockedByMe}
             onClearChat={async () => {
               if (conversationId) {
                 await clearConversationMessages(conversationId);
               }
             }}
             onBlock={() => {
-              console.log("blocked");
+              setShowBlockModal(true);
             }}
             onReport={() => {
-              console.log("reported this account");
+              setShowReportModal(true);
             }}
           />
         </div>
@@ -1184,6 +1252,32 @@ export default function MessageScreen({
           </div>
         )}
 
+        {isConversationBlocked ? (
+          <div className="mx-auto flex max-w-3xl flex-col items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-3.5 text-center sm:flex-row sm:text-left">
+            <div>
+              <p className="text-xs font-semibold text-zinc-900">
+                {isBlockedByMe
+                  ? `You blocked ${user?.name || "this user"}`
+                  : "You can no longer message this user"}
+              </p>
+              <p className="mt-0.5 text-[11px] text-zinc-500">
+                {isBlockedByMe
+                  ? "Unblock them to continue sending messages in this conversation."
+                  : "Messaging is unavailable for this conversation."}
+              </p>
+            </div>
+            {isBlockedByMe && (
+              <button
+                type="button"
+                onClick={() => setShowBlockModal(true)}
+                className="shrink-0 rounded-xl bg-zinc-950 px-4 py-2 text-xs font-semibold text-white transition hover:bg-zinc-800"
+              >
+                Unblock
+              </button>
+            )}
+          </div>
+        ) : (
+        <>
         <div className="mx-auto flex max-w-3xl items-end gap-2 rounded-2xl border border-zinc-200 bg-zinc-50 p-2 focus-within:border-zinc-400 focus-within:bg-white">
           <input
             ref={fileInputRef}
@@ -1251,6 +1345,8 @@ export default function MessageScreen({
         <p className="mt-2 hidden text-center text-[10px] text-zinc-400 sm:block">
           Press Enter to send
         </p>
+        </>
+        )}
       </div>
 
       {editModal && editingMessage && (
@@ -1364,6 +1460,42 @@ export default function MessageScreen({
         onClose={() => setPdfViewer(null)}
         url={pdfViewer?.url || ""}
         name={pdfViewer?.name}
+      />
+
+      {user?._id && (
+        <>
+          <BlockConfirmModal
+            isOpen={showBlockModal}
+            onClose={() => setShowBlockModal(false)}
+            userName={user.name || "this user"}
+            isBlocked={isBlockedByMe}
+            loading={blockingUserId === String(user._id)}
+            onConfirm={handleToggleBlock}
+          />
+
+          <ReportModal
+            isOpen={showReportModal}
+            onClose={() => setShowReportModal(false)}
+            reportedUserId={String(user._id)}
+            reportedUserName={user.name || "this user"}
+            targetType="conversation"
+            conversationId={conversationId}
+            onSuccess={(msg) =>
+              setToast({
+                isOpen: true,
+                message: msg,
+                type: "success",
+              })
+            }
+          />
+        </>
+      )}
+
+      <CustomToast
+        isOpen={toast.isOpen}
+        message={toast.message}
+        type={toast.type}
+        onClose={() => setToast((prev) => ({ ...prev, isOpen: false }))}
       />
     </section>
   );

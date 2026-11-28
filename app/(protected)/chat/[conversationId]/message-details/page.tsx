@@ -20,6 +20,12 @@ import {
 import { motion } from "framer-motion";
 
 import { useChatStore } from "@/app/store/chatStore";
+import { useSafetyStore } from "@/app/store/safetyStore";
+import {
+  BlockConfirmModal,
+  ReportModal,
+} from "@/app/components/ui/SafetyModals";
+import CustomToast from "@/app/(protected)/explore/comp/CustomToast";
 
 import MediaViewer from "@/app/(protected)/chat/comp/MediaViewer";
 import PdfViewer from "@/app/(protected)/chat/comp/PdfViewer";
@@ -35,6 +41,23 @@ export default function MessageDetails() {
     loadingMessageDetails,
     fetchMessageDetails,
   } = useChatStore();
+
+  const {
+    blockStatusMap,
+    blockingUserId,
+    fetchBlockStatus,
+    setBlockStatus,
+    blockUser,
+    unblockUser,
+  } = useSafetyStore();
+
+  const [showBlockModal, setShowBlockModal] = useState(false);
+  const [showReportModal, setShowReportModal] = useState(false);
+  const [toast, setToast] = useState({
+    isOpen: false,
+    message: "",
+    type: "success" as "success" | "error",
+  });
 
   // =====================================================
   // VIEWER STATES
@@ -69,6 +92,22 @@ export default function MessageDetails() {
 
     fetchMessageDetails(conversationId);
   }, [conversationId, fetchMessageDetails]);
+
+  useEffect(() => {
+    const targetId = messageDetails?.user?._id;
+    if (!targetId) return;
+
+    if (messageDetails?.blockStatus) {
+      setBlockStatus(targetId, messageDetails.blockStatus);
+    } else {
+      fetchBlockStatus(targetId);
+    }
+  }, [
+    messageDetails?.user?._id,
+    messageDetails?.blockStatus,
+    setBlockStatus,
+    fetchBlockStatus,
+  ]);
 
   // =====================================================
   // OPEN IMAGE
@@ -646,29 +685,51 @@ export default function MessageDetails() {
           }}
           className="mt-4 overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-sm"
         >
-          <button
-            type="button"
-            className="flex w-full items-center gap-4 px-5 py-4 text-left transition hover:bg-zinc-50"
-          >
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-red-500">
-              <Ban size={18} />
-            </div>
+          {(() => {
+            const isBlockedByMe =
+              !!blockStatusMap[user._id]?.isBlockedByMe;
+            return (
+              <button
+                type="button"
+                onClick={() => setShowBlockModal(true)}
+                className="flex w-full items-center gap-4 px-5 py-4 text-left transition hover:bg-zinc-50"
+              >
+                <div
+                  className={`flex h-10 w-10 items-center justify-center rounded-xl ${
+                    isBlockedByMe
+                      ? "bg-zinc-100 text-zinc-900"
+                      : "bg-red-50 text-red-500"
+                  }`}
+                >
+                  <Ban size={18} />
+                </div>
 
-            <div>
-              <p className="text-sm font-semibold text-red-600">
-                Block {user.displayName || user.name}
-              </p>
+                <div>
+                  <p
+                    className={`text-sm font-semibold ${
+                      isBlockedByMe ? "text-zinc-950" : "text-red-600"
+                    }`}
+                  >
+                    {isBlockedByMe
+                      ? `Unblock ${user.displayName || user.name}`
+                      : `Block ${user.displayName || user.name}`}
+                  </p>
 
-              <p className="mt-0.5 text-xs text-zinc-400">
-                Stop receiving messages from this person
-              </p>
-            </div>
-          </button>
+                  <p className="mt-0.5 text-xs text-zinc-400">
+                    {isBlockedByMe
+                      ? "Allow receiving messages from this person again"
+                      : "Stop receiving messages from this person"}
+                  </p>
+                </div>
+              </button>
+            );
+          })()}
 
           <div className="mx-5 border-t border-zinc-100" />
 
           <button
             type="button"
+            onClick={() => setShowReportModal(true)}
             className="flex w-full items-center gap-4 px-5 py-4 text-left transition hover:bg-red-50/50"
           >
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-red-500">
@@ -713,6 +774,59 @@ export default function MessageDetails() {
         onClose={closePdfViewer}
         url={pdfViewer.url}
         name={pdfViewer.name}
+      />
+
+      <BlockConfirmModal
+        isOpen={showBlockModal}
+        onClose={() => setShowBlockModal(false)}
+        userName={user.displayName || user.name}
+        isBlocked={!!blockStatusMap[user._id]?.isBlockedByMe}
+        loading={blockingUserId === user._id}
+        onConfirm={async () => {
+          const currentlyBlocked = !!blockStatusMap[user._id]?.isBlockedByMe;
+          const ok = currentlyBlocked
+            ? await unblockUser(user._id)
+            : await blockUser(user._id);
+          if (ok) {
+            setShowBlockModal(false);
+            setToast({
+              isOpen: true,
+              message: currentlyBlocked
+                ? `${user.displayName || user.name} unblocked`
+                : `${user.displayName || user.name} blocked`,
+              type: "success",
+            });
+          } else {
+            setToast({
+              isOpen: true,
+              message: "Failed to update block status",
+              type: "error",
+            });
+          }
+        }}
+      />
+
+      <ReportModal
+        isOpen={showReportModal}
+        onClose={() => setShowReportModal(false)}
+        reportedUserId={user._id}
+        reportedUserName={user.displayName || user.name}
+        targetType="conversation"
+        conversationId={conversationId}
+        onSuccess={(msg) =>
+          setToast({
+            isOpen: true,
+            message: msg,
+            type: "success",
+          })
+        }
+      />
+
+      <CustomToast
+        isOpen={toast.isOpen}
+        message={toast.message}
+        type={toast.type}
+        onClose={() => setToast((prev) => ({ ...prev, isOpen: false }))}
       />
     </main>
   );

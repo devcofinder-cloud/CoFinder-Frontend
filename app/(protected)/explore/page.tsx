@@ -14,8 +14,16 @@ import {
   Bookmark,
   ThumbsUp,
   ThumbsDown,
+  MoreHorizontal,
+  Flag,
+  Ban,
 } from "lucide-react";
 import { dashboardStore } from "@/app/store/dashboardStore";
+import { useSafetyStore } from "@/app/store/safetyStore";
+import {
+  BlockConfirmModal,
+  ReportModal,
+} from "@/app/components/ui/SafetyModals";
 import { useRouter } from "next/navigation";
 import { FaComment } from "react-icons/fa";
 import CustomToast from "./comp/CustomToast";
@@ -70,6 +78,7 @@ export default function ExplorePage() {
   const [showFilters, setShowFilters] = useState(false);
 
   const { posts, loadingPosts, fetchPosts } = dashboardStore();
+  const { blockStatusMap } = useSafetyStore();
 
   useEffect(() => {
     fetchPosts();
@@ -81,6 +90,10 @@ export default function ExplorePage() {
     const searchValue = search.toLowerCase().trim();
 
     return explorePosts.filter((post) => {
+      if (post.author?._id && blockStatusMap[post.author._id]?.isBlocked) {
+        return false;
+      }
+
       const matchesSearch =
         !searchValue ||
         post.content?.toLowerCase().includes(searchValue) ||
@@ -96,7 +109,7 @@ export default function ExplorePage() {
 
       return matchesSearch && matchesCategory;
     });
-  }, [explorePosts, search, activeCategory]);
+  }, [explorePosts, search, activeCategory, blockStatusMap]);
 
   return (
     <div className="min-h-screen bg-zinc-50 text-zinc-950">
@@ -311,6 +324,12 @@ function FounderPostCard({ post }: { post: ExplorePost }) {
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [commentLoading, setCommentLoading] = useState(false);
   const [voteLoading, setVoteLoading] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [showReportModal, setShowReportModal] = useState(false);
+  const [showBlockModal, setShowBlockModal] = useState(false);
+
+  const { blockingUserId, blockUser } = useSafetyStore();
+  const { fetchPosts } = dashboardStore();
 
 const [votes, setVotes] = useState({
   upvotesCount: post.upvotesCount || post.upvotes?.length || 0,
@@ -524,13 +543,62 @@ const handleDownvote = async () => {
         }
       />
       <article className="group relative flex flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white transition duration-300 hover:-translate-y-1 hover:border-zinc-300 hover:shadow-xl hover:shadow-zinc-200/50">
-        {post.author?.archetype && (
-          <div className="absolute right-5 top-5 z-10">
+        <div className="absolute right-4 top-4 z-20 flex items-center gap-2">
+          {post.author?.archetype && (
             <div className="rounded-full border border-zinc-200 bg-white/90 px-2.5 py-1 text-[10px] font-bold text-zinc-700 backdrop-blur">
               {post.author.archetype}
             </div>
-          </div>
-        )}
+          )}
+
+          {post.author?._id && String(post.author._id) !== String(userId) && (
+            <div className="relative">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setMenuOpen((prev) => !prev);
+                }}
+                aria-label="Post options"
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-200 bg-white/90 text-zinc-500 backdrop-blur transition hover:border-zinc-950 hover:text-zinc-950"
+              >
+                <MoreHorizontal size={15} />
+              </button>
+
+              {menuOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-20"
+                    onClick={() => setMenuOpen(false)}
+                  />
+                  <div className="absolute right-0 top-9 z-30 w-44 overflow-hidden rounded-xl border border-zinc-200 bg-white p-1 shadow-xl">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        setShowReportModal(true);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-red-600 transition hover:bg-red-50"
+                    >
+                      <Flag size={13} />
+                      Report post
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        setShowBlockModal(true);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-zinc-700 transition hover:bg-zinc-100"
+                    >
+                      <Ban size={13} />
+                      Block {authorName.split(" ")[0]}
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </div>
 
         <div className="p-5">
           {/* PROFILE */}
@@ -833,6 +901,55 @@ const handleDownvote = async () => {
           )}
         </div>
       </article>
+
+      {post.author?._id && (
+        <>
+          <ReportModal
+            isOpen={showReportModal}
+            onClose={() => setShowReportModal(false)}
+            reportedUserId={post.author._id}
+            reportedUserName={authorName}
+            targetType="post"
+            postId={post._id}
+            onSuccess={(msg, alsoBlocked) => {
+              setToast({
+                isOpen: true,
+                message: msg,
+                type: "success",
+              });
+              if (alsoBlocked) {
+                fetchPosts();
+              }
+            }}
+          />
+
+          <BlockConfirmModal
+            isOpen={showBlockModal}
+            onClose={() => setShowBlockModal(false)}
+            userName={authorName}
+            isBlocked={false}
+            loading={blockingUserId === post.author._id}
+            onConfirm={async () => {
+              const ok = await blockUser(post.author._id);
+              if (ok) {
+                setShowBlockModal(false);
+                setToast({
+                  isOpen: true,
+                  message: `${authorName} has been blocked`,
+                  type: "success",
+                });
+                fetchPosts();
+              } else {
+                setToast({
+                  isOpen: true,
+                  message: "Failed to block user",
+                  type: "error",
+                });
+              }
+            }}
+          />
+        </>
+      )}
     </>
   );
 }

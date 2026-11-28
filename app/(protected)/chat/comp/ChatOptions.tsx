@@ -15,12 +15,14 @@ interface ChatOptionsProps {
   onClearChat?: () => void;
   onBlock?: () => void;
   onReport?: () => void;
+  isBlocked?: boolean;
 }
 
 export default function ChatOptions({
   onClearChat,
   onBlock,
   onReport,
+  isBlocked = false,
 }: ChatOptionsProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -142,10 +144,12 @@ export default function ChatOptions({
 
               <div className="min-w-0">
                 <p className="text-sm font-medium text-zinc-900">
-                  Block
+                  {isBlocked ? "Unblock" : "Block"}
                 </p>
                 <p className="text-[11px] text-zinc-400">
-                  Stop receiving messages
+                  {isBlocked
+                    ? "Allow receiving messages"
+                    : "Stop receiving messages"}
                 </p>
               </div>
             </motion.button>

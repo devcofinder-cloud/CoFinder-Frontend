@@ -58,6 +58,12 @@ export interface MessageDetails {
   mediaFiles: MediaFile[];
 
   totalMedia: number;
+
+  blockStatus?: {
+    isBlockedByMe: boolean;
+    hasBlockedMe: boolean;
+    isBlocked: boolean;
+  };
 }
 
 interface ChatState {

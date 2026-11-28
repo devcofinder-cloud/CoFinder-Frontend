@@ -26,6 +26,7 @@ import {
   Pencil,
   X,
   File,
+  Ban,
 } from "lucide-react";
 import { FaDiscord, FaGithub, FaLinkedin, FaTwitter } from "react-icons/fa";
 import { authStore } from "@/app/store/authStore";
@@ -280,13 +281,23 @@ export default function ProfilePage() {
             {/* DESKTOP EDIT BUTTON                                */}
             {/* ================================================== */}
 
-            <button
-              onClick={handleEditProfile}
-              className="absolute right-6 top-6 hidden items-center gap-2 rounded-full border border-black/10 bg-neutral-50 px-4 py-2 text-xs font-bold text-black transition-all hover:bg-black hover:text-white sm:flex"
-            >
-              <Pencil className="h-3.5 w-3.5" />
-              Edit
-            </button>
+            <div className="absolute right-6 top-6 hidden items-center gap-2 sm:flex">
+              <button
+                onClick={() => appRouter.push("/blocked-users")}
+                title="Blocked Users"
+                className="flex items-center gap-1.5 rounded-full border border-black/10 bg-neutral-50 px-3 py-2 text-xs font-bold text-neutral-700 transition-all hover:bg-black hover:text-white"
+              >
+                <Ban className="h-3.5 w-3.5" />
+                Blocked
+              </button>
+              <button
+                onClick={handleEditProfile}
+                className="flex items-center gap-2 rounded-full border border-black/10 bg-neutral-50 px-4 py-2 text-xs font-bold text-black transition-all hover:bg-black hover:text-white"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                Edit
+              </button>
+            </div>
 
             {/* ================================================== */}
             {/* MOBILE THREE DOTS                                  */}
@@ -346,6 +357,14 @@ export default function ProfilePage() {
                       >
                         <File className="h-4 w-4" />
                         Saved Posts
+                      </button>
+
+                      <button
+                        onClick={() => appRouter.push("/blocked-users")}
+                        className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold text-black transition hover:bg-neutral-100"
+                      >
+                        <Ban className="h-4 w-4" />
+                        Blocked Users
                       </button>
 
                       <button
