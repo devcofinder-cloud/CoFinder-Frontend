@@ -142,6 +142,28 @@ export default function RecommendedFounders() {
                                         </span>
                                     )}
                                 </div>
+
+                                {(person.overlappingTags?.length || person.profileTags?.length) ? (
+                                    <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                                        {(person.overlappingTags?.length
+                                            ? person.overlappingTags
+                                            : person.profileTags || []
+                                        )
+                                            .slice(0, 4)
+                                            .map((tag) => (
+                                                <span
+                                                    key={tag}
+                                                    className={`rounded-full px-2 py-0.5 text-[9px] font-semibold ${
+                                                        person.overlappingTags?.includes(tag)
+                                                            ? "bg-zinc-900 text-white"
+                                                            : "border border-zinc-200 bg-zinc-50 text-zinc-600"
+                                                    }`}
+                                                >
+                                                    #{tag}
+                                                </span>
+                                            ))}
+                                    </div>
+                                ) : null}
                             </div>
 
                             <div className="flex shrink-0 items-center gap-2">

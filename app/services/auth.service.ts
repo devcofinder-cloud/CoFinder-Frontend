@@ -163,6 +163,14 @@ export const getProfile = async () => {
   return response.data;
 };
 
+export const updateProfileTags = async (payload: {
+  tags?: string[];
+  resetToAuto?: boolean;
+}) => {
+  const response = await api.patch("/user/profile-tags", payload);
+  return response.data;
+};
+
 export const editProfile = async (data: UpdatePayload) => {
   const formData = new FormData();
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Image as ImageIcon,
   Video,
@@ -9,6 +9,8 @@ import {
   Plus,
   Send,
 } from "lucide-react";
+import { createPost, extractPostTags } from "@/app/services/posts.service";
+import IdeaTagEditor from "./IdeaTagEditor";
 
 interface MediaFile {
   file: File;
@@ -20,8 +22,31 @@ export default function CreatePost() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [content, setContent] = useState("");
+  const [visibility, setVisibility] = useState<"public" | "private">("public");
+  const [tags, setTags] = useState<string[]>([]);
+  const [tagsManuallyEdited, setTagsManuallyEdited] = useState(false);
   const [media, setMedia] = useState<MediaFile[]>([]);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (tagsManuallyEdited || !content.trim() || content.trim().length < 15) {
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      try {
+        const res = await extractPostTags(content.trim(), 12);
+        const extracted: string[] = res?.data?.tags || [];
+        if (!tagsManuallyEdited) {
+          setTags(extracted);
+        }
+      } catch {
+        // Fallback happens on backend save
+      }
+    }, 650);
+
+    return () => clearTimeout(timer);
+  }, [content, tagsManuallyEdited]);
 
   const handleFiles = (files: FileList | null) => {
     if (!files) return;
@@ -69,17 +94,20 @@ export default function CreatePost() {
       const formData = new FormData();
 
       formData.append("content", content);
+      formData.append("visibility", visibility);
+      if (tagsManuallyEdited || tags.length > 0) {
+        formData.append("tags", JSON.stringify(tags));
+      }
 
       media.forEach((item) => {
         formData.append("media", item.file);
       });
 
-      // Example:
-      // await createPost(formData);
-
-      console.log("FormData ready");
+      await createPost(formData);
 
       setContent("");
+      setTags([]);
+      setTagsManuallyEdited(false);
       setMedia([]);
     } catch (error) {
       console.error(error);
@@ -122,7 +150,7 @@ export default function CreatePost() {
               </p>
 
               <p className="text-xs text-zinc-500">
-                Public
+                {visibility === "private" ? "Private (only you)" : "Public"}
               </p>
             </div>
           </div>
@@ -140,6 +168,18 @@ export default function CreatePost() {
 
             <div className="pb-3 text-right text-[11px] text-zinc-400">
               {content.length}/5000
+            </div>
+
+            <div className="pb-4">
+              <IdeaTagEditor
+                content={content}
+                visibility={visibility}
+                onVisibilityChange={setVisibility}
+                tags={tags}
+                onTagsChange={setTags}
+                disabled={loading}
+                onUserEditedTags={() => setTagsManuallyEdited(true)}
+              />
             </div>
           </div>
 

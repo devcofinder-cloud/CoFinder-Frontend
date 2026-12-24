@@ -11,9 +11,39 @@ export const getMyPosts = ()=>{
 
 export const updatePost = (
   postId: string,
-  data: { content: string }
+  data: {
+    content?: string;
+    visibility?: "public" | "private";
+    tags?: string[];
+  }
 ) => {
   return api.patch(`/posts/${postId}`, data);
+};
+
+export const extractPostTags = async (content: string, maxTags = 12) => {
+  const response = await api.post("/posts/extract-tags", { content, maxTags });
+  return response.data;
+};
+
+export const getScopedTags = async (
+  scope: "public" | "mine" = "public",
+  limit = 30
+) => {
+  const response = await api.get("/posts/tags", {
+    params: { scope, limit },
+  });
+  return response.data;
+};
+
+export const getSimilarPosts = async (
+  postId: string,
+  minOverlap = 2,
+  limit = 6
+) => {
+  const response = await api.get(`/posts/${postId}/similar`, {
+    params: { minOverlap, limit },
+  });
+  return response.data;
 };
 
 export const deletePost = (id:String)=>{

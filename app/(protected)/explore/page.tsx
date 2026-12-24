@@ -67,6 +67,8 @@ type ExplorePost = {
   hasDownvoted?: boolean;
 
   commentsCount: number;
+  tags?: string[];
+  visibility?: "public" | "private";
   createdAt: string;
   updatedAt: string;
   isSaved: boolean;
@@ -74,6 +76,7 @@ type ExplorePost = {
 
 export default function ExplorePage() {
   const [activeCategory, setActiveCategory] = useState("All");
+  const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [showFilters, setShowFilters] = useState(false);
 
@@ -82,21 +85,50 @@ export default function ExplorePage() {
 
   useEffect(() => {
     fetchPosts();
+    if (typeof window !== "undefined") {
+      const tagParam = new URLSearchParams(window.location.search).get("tag");
+      if (tagParam) {
+        setSelectedTag(tagParam.replace(/^#+/, "").toLowerCase().trim());
+      }
+    }
   }, [fetchPosts]);
 
   const explorePosts = (posts || []) as ExplorePost[];
 
+  const popularTags = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const post of explorePosts) {
+      if (post.visibility === "private") continue;
+      for (const tag of post.tags || []) {
+        counts.set(tag, (counts.get(tag) || 0) + 1);
+      }
+    }
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 12)
+      .map(([tag]) => tag);
+  }, [explorePosts]);
+
   const filteredPosts = useMemo(() => {
-    const searchValue = search.toLowerCase().trim();
+    const searchValue = search.toLowerCase().trim().replace(/^#+/, "");
 
     return explorePosts.filter((post) => {
+      if (post.visibility === "private") {
+        return false;
+      }
+
       if (post.author?._id && blockStatusMap[post.author._id]?.isBlocked) {
+        return false;
+      }
+
+      if (selectedTag && !(post.tags || []).includes(selectedTag)) {
         return false;
       }
 
       const matchesSearch =
         !searchValue ||
         post.content?.toLowerCase().includes(searchValue) ||
+        post.tags?.some((tag) => tag.toLowerCase().includes(searchValue)) ||
         post.author?.name?.toLowerCase().includes(searchValue) ||
         post.author?.email?.toLowerCase().includes(searchValue) ||
         post.author?.archetype?.toLowerCase().includes(searchValue);
@@ -109,7 +141,7 @@ export default function ExplorePage() {
 
       return matchesSearch && matchesCategory;
     });
-  }, [explorePosts, search, activeCategory, blockStatusMap]);
+  }, [explorePosts, search, activeCategory, selectedTag, blockStatusMap]);
 
   return (
     <div className="min-h-screen bg-zinc-50 text-zinc-950">
@@ -194,6 +226,33 @@ export default function ExplorePage() {
             ))}
           </div>
 
+          {popularTags.length > 0 && (
+            <div className="mt-2.5 flex items-center gap-1.5 overflow-x-auto pb-1">
+              {selectedTag && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedTag(null)}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full bg-zinc-950 px-3 py-1 text-[11px] font-semibold text-white"
+                >
+                  #{selectedTag}
+                  <X size={11} />
+                </button>
+              )}
+              {popularTags
+                .filter((tag) => tag !== selectedTag)
+                .map((tag) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => setSelectedTag(tag)}
+                    className="shrink-0 rounded-full border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-600 transition hover:border-zinc-400 hover:text-zinc-950"
+                  >
+                    #{tag}
+                  </button>
+                ))}
+            </div>
+          )}
+
           {/* Filter Panel */}
 
           {showFilters && (
@@ -273,7 +332,13 @@ export default function ExplorePage() {
           {!loadingPosts && filteredPosts.length > 0 && (
             <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
               {filteredPosts.map((post) => (
-                <FounderPostCard key={post._id} post={post} />
+                <FounderPostCard
+                  key={post._id}
+                  post={post}
+                  onTagClick={(tag) =>
+                    setSelectedTag((prev) => (prev === tag ? null : tag))
+                  }
+                />
               ))}
             </div>
           )}
@@ -301,7 +366,13 @@ export default function ExplorePage() {
    POST CARD
 ========================================================= */
 
-function FounderPostCard({ post }: { post: ExplorePost }) {
+function FounderPostCard({
+  post,
+  onTagClick,
+}: {
+  post: ExplorePost;
+  onTagClick?: (tag: string) => void;
+}) {
   const authorName = post.author?.name || "Unknown Founder";
   const appRouter = useRouter();
 
@@ -650,6 +721,25 @@ const handleDownvote = async () => {
               {post.content || "No content available."}
             </p>
           </div>
+
+          {/* TAGS */}
+          {post.tags && post.tags.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {post.tags.slice(0, 6).map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onTagClick?.(tag);
+                  }}
+                  className="rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-0.5 text-[10px] font-semibold text-zinc-700 transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white"
+                >
+                  #{tag}
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* MEDIA */}
 

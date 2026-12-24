@@ -6,6 +6,7 @@ import {
     MapPin,
     Search,
     Sparkles,
+    Tag,
     User,
     X,
 } from "lucide-react";
@@ -62,7 +63,8 @@ export default function DashboardSearch() {
 
     const hasResults =
         (searchResults?.users?.length || 0) > 0 ||
-        (searchResults?.posts?.length || 0) > 0;
+        (searchResults?.posts?.length || 0) > 0 ||
+        (searchResults?.tags?.length || 0) > 0;
 
     return (
         <section
@@ -100,7 +102,7 @@ export default function DashboardSearch() {
                                     handleClear();
                                 }
                             }}
-                            placeholder="Search founders, ideas, skills..."
+                            placeholder="Search founders, ideas, #tags, skills..."
                             className="w-full bg-transparent text-sm font-medium text-zinc-950 outline-none placeholder:text-zinc-400 sm:text-[15px]"
                         />
 
@@ -157,6 +159,45 @@ export default function DashboardSearch() {
                             </div>
                         ) : (
                             <div className="max-h-[430px] overflow-y-auto">
+                                {searchResults?.tags &&
+                                    searchResults.tags.length > 0 && (
+                                        <div className="border-b border-zinc-100 p-3 sm:p-4">
+                                            <div className="mb-2 flex items-center justify-between px-1">
+                                                <div className="flex items-center gap-2">
+                                                    <Tag className="h-3.5 w-3.5 text-zinc-500" />
+                                                    <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                                                        Tags
+                                                    </span>
+                                                </div>
+                                                <span className="text-[9px] font-semibold text-zinc-400">
+                                                    {searchResults.tags.length}
+                                                </span>
+                                            </div>
+                                            <div className="flex flex-wrap gap-1.5">
+                                                {searchResults.tags.map((item) => (
+                                                    <button
+                                                        key={item.tag}
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setFocused(false);
+                                                            router.push(
+                                                                `/explore?tag=${encodeURIComponent(
+                                                                    item.tag
+                                                                )}`
+                                                            );
+                                                        }}
+                                                        className="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-semibold text-zinc-800 transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white"
+                                                    >
+                                                        #{item.tag}
+                                                        <span className="text-[9px] opacity-60">
+                                                            {item.count}
+                                                        </span>
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+
                                 {searchResults?.users &&
                                     searchResults.users.length > 0 && (
                                         <div className="p-3 sm:p-4">
@@ -237,6 +278,19 @@ export default function DashboardSearch() {
                                                                         </span>
                                                                     )}
                                                                 </div>
+
+                                                                {person.profileTags && person.profileTags.length > 0 && (
+                                                                    <div className="mt-1 flex flex-wrap gap-1">
+                                                                        {person.profileTags.slice(0, 4).map((t) => (
+                                                                            <span
+                                                                                key={t}
+                                                                                className="rounded-full bg-zinc-100 px-2 py-0.5 text-[9px] font-semibold text-zinc-700"
+                                                                            >
+                                                                                #{t}
+                                                                            </span>
+                                                                        ))}
+                                                                    </div>
+                                                                )}
                                                             </div>
 
                                                             <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-zinc-300 transition group-hover:text-zinc-900" />
@@ -286,6 +340,19 @@ export default function DashboardSearch() {
                                                                         post.content
                                                                     }
                                                                 </p>
+
+                                                                {post.tags && post.tags.length > 0 && (
+                                                                    <div className="mt-1 flex flex-wrap gap-1">
+                                                                        {post.tags.slice(0, 4).map((t) => (
+                                                                            <span
+                                                                                key={t}
+                                                                                className="rounded-full border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[9px] font-semibold text-zinc-600"
+                                                                            >
+                                                                                #{t}
+                                                                            </span>
+                                                                        ))}
+                                                                    </div>
+                                                                )}
 
                                                                 <div className="mt-1.5 flex items-center gap-2">
                                                                     {post.author && (

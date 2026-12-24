@@ -23,6 +23,8 @@ import {
   AlertCircle,
   RefreshCw,
   Play,
+  Globe,
+  Lock,
 } from "lucide-react";
 
 import {
@@ -31,7 +33,10 @@ import {
   updatePost,
   getPostById,
   deletePost,
+  extractPostTags,
 } from "@/app/services/posts.service";
+import { authStore } from "@/app/store/authStore";
+import IdeaTagEditor from "./comp/IdeaTagEditor";
 
 type MediaType = "image" | "video" | "file";
 
@@ -50,6 +55,8 @@ interface Post {
   media: PostMedia[];
   likes: string[];
   commentsCount: number;
+  visibility?: "public" | "private";
+  tags?: string[];
   isDeleted: boolean;
   createdAt: string;
   updatedAt: string;
@@ -169,17 +176,23 @@ export default function MyPostsPage() {
   }, []);
 
   const filteredPosts = useMemo(() => {
-    const query = search.trim().toLowerCase();
+    const query = search.trim().replace(/^#+/, "").toLowerCase();
 
     return posts.filter((post) => {
+      const postVis = post.visibility === "private" ? "Private" : "Public";
+      if (activeTab !== "All" && postVis !== activeTab) {
+        return false;
+      }
+
       if (!query) return true;
 
       return (
         post.content?.toLowerCase().includes(query) ||
+        post.tags?.some((tag) => tag.toLowerCase().includes(query)) ||
         post.media?.some((media) => media.name?.toLowerCase().includes(query))
       );
     });
-  }, [posts, search]);
+  }, [posts, search, activeTab]);
 
   const totalLikes = posts.reduce(
     (total, post) => total + (post.likes?.length || 0),
@@ -194,15 +207,18 @@ export default function MyPostsPage() {
   const handleCreated = () => {
     setShowCreate(false);
     fetchPosts(true);
+    authStore.getState().fetchProfile();
   };
 
   const handleUpdated = () => {
     setEditingPost(null);
     fetchPosts(true);
+    authStore.getState().fetchProfile();
   };
 
   const handleDeleted = (postId: string) => {
     setPosts((prev) => prev.filter((post) => post._id !== postId));
+    authStore.getState().fetchProfile();
   };
 
   return (
@@ -311,7 +327,7 @@ export default function MyPostsPage() {
 
         {/* FILTER */}
         <div className="mb-5 flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-          {["All"].map((tab) => {
+          {["All", "Public", "Private"].map((tab) => {
             const active = activeTab === tab;
 
             return (
@@ -508,8 +524,22 @@ function MyPostCard({
                 {getAuthorName(post.author)}
               </p>
 
-              <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[9px] font-bold text-zinc-500">
-                Published
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold ${
+                  post.visibility === "private"
+                    ? "bg-zinc-900 text-white"
+                    : "bg-zinc-100 text-zinc-500"
+                }`}
+              >
+                {post.visibility === "private" ? (
+                  <>
+                    <Lock size={9} /> Private
+                  </>
+                ) : (
+                  <>
+                    <Globe size={9} /> Public
+                  </>
+                )}
               </span>
             </div>
 
@@ -601,6 +631,23 @@ function MyPostCard({
               Scroll to read more
             </p>
           )}
+        </div>
+      )}
+
+      {/* TAGS */}
+      {post.tags && post.tags.length > 0 && (
+        <div
+          className="flex flex-wrap gap-1.5 px-4 pb-4 sm:px-5"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {post.tags.map((tag) => (
+            <span
+              key={tag}
+              className="rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-0.5 text-[10px] font-semibold text-zinc-700"
+            >
+              #{tag}
+            </span>
+          ))}
         </div>
       )}
 
@@ -750,9 +797,32 @@ function CreatePostModal({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [content, setContent] = useState("");
+  const [visibility, setVisibility] = useState<"public" | "private">("public");
+  const [tags, setTags] = useState<string[]>([]);
+  const [tagsManuallyEdited, setTagsManuallyEdited] = useState(false);
   const [media, setMedia] = useState<SelectedMedia[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (tagsManuallyEdited || !content.trim() || content.trim().length < 15) {
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      try {
+        const res = await extractPostTags(content.trim(), 12);
+        const extracted: string[] = res?.data?.tags || [];
+        if (!tagsManuallyEdited) {
+          setTags(extracted);
+        }
+      } catch {
+        // Ignore silent auto-extract failures; backend extracts on submit too
+      }
+    }, 650);
+
+    return () => clearTimeout(timer);
+  }, [content, tagsManuallyEdited]);
 
   const handleFiles = (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files || []);
@@ -809,19 +879,14 @@ function CreatePostModal({
         formData.append("content", content.trim());
       }
 
+      formData.append("visibility", visibility);
+      if (tagsManuallyEdited || tags.length > 0) {
+        formData.append("tags", JSON.stringify(tags));
+      }
+
       media.forEach((item) => {
         formData.append("media", item.file);
       });
-
-      console.log("MEDIA STATE:", media);
-
-      media.forEach((item) => {
-        console.log("FILE:", item.file);
-      });
-
-      for (const [key, value] of formData.entries()) {
-        console.log("FORM DATA:", key, value);
-      }
 
       await createPost(formData);
 
@@ -893,7 +958,11 @@ function CreatePostModal({
           <div>
             <p className="text-sm font-bold">Your Post</p>
 
-            <p className="text-[11px] text-zinc-400">Posting publicly</p>
+            <p className="text-[11px] text-zinc-400">
+              {visibility === "private"
+                ? "Saving privately (only visible to you)"
+                : "Posting publicly"}
+            </p>
           </div>
         </div>
 
@@ -903,7 +972,7 @@ function CreatePostModal({
             value={content}
             onChange={(e) => setContent(e.target.value)}
             maxLength={5000}
-            placeholder="What's on your mind?"
+            placeholder="Share your idea, problem, or startup concept..."
             rows={6}
             disabled={submitting}
             className="w-full resize-none rounded-2xl bg-zinc-50 p-4 text-sm leading-6 outline-none placeholder:text-zinc-400 focus:ring-1 focus:ring-zinc-200 disabled:opacity-60"
@@ -912,6 +981,19 @@ function CreatePostModal({
           <div className="mt-1 text-right text-[10px] text-zinc-400">
             {content.length}/5000
           </div>
+        </div>
+
+        {/* VISIBILITY + AUTOMATIC TAGS */}
+        <div className="px-5 pt-3">
+          <IdeaTagEditor
+            content={content}
+            visibility={visibility}
+            onVisibilityChange={setVisibility}
+            tags={tags}
+            onTagsChange={setTags}
+            disabled={submitting}
+            onUserEditedTags={() => setTagsManuallyEdited(true)}
+          />
         </div>
 
         {/* MEDIA PREVIEWS */}
@@ -1034,6 +1116,10 @@ function EditPostModal({
   onUpdated: () => void;
 }) {
   const [content, setContent] = useState(post.content || "");
+  const [visibility, setVisibility] = useState<"public" | "private">(
+    post.visibility === "private" ? "private" : "public",
+  );
+  const [tags, setTags] = useState<string[]>(post.tags || []);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -1048,14 +1134,10 @@ function EditPostModal({
       setLoading(true);
       setError("");
 
-      /*
-       * If your updatePost service expects:
-       * updatePost(postId, { content })
-       *
-       * this will work directly.
-       */
       await updatePost(post._id, {
         content: content.trim(),
+        visibility,
+        tags,
       });
 
       onUpdated();
@@ -1114,18 +1196,29 @@ function EditPostModal({
           </div>
         )}
 
-        <div className="px-5 pt-5">
+        <div className="max-h-[75vh] overflow-y-auto px-5 pt-5">
           <textarea
             value={content}
             onChange={(e) => setContent(e.target.value)}
             maxLength={5000}
-            rows={7}
+            rows={6}
             disabled={loading}
             className="w-full resize-none rounded-2xl bg-zinc-50 p-4 text-sm leading-6 outline-none focus:ring-1 focus:ring-zinc-200 disabled:opacity-60"
           />
 
           <div className="mt-1 text-right text-[10px] text-zinc-400">
             {content.length}/5000
+          </div>
+
+          <div className="mt-4 pb-2">
+            <IdeaTagEditor
+              content={content}
+              visibility={visibility}
+              onVisibilityChange={setVisibility}
+              tags={tags}
+              onTagsChange={setTags}
+              disabled={loading}
+            />
           </div>
         </div>
 

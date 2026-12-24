@@ -35,6 +35,7 @@ type SavedPost = {
   _id: string;
   author: PostAuthor;
   content?: string;
+  tags?: string[];
   media: PostMedia[];
   likes: string[];
   commentsCount: number;
@@ -70,6 +71,7 @@ export default function SavedPostsPage() {
     return posts.filter((post) => {
       return (
         post.content?.toLowerCase().includes(value) ||
+        post.tags?.some((tag) => tag.toLowerCase().includes(value)) ||
         post.author?.name?.toLowerCase().includes(value) ||
         post.author?.email?.toLowerCase().includes(value) ||
         post.author?.archetype?.toLowerCase().includes(value) ||
@@ -331,6 +333,19 @@ function SavedPostCard({
             </div>
           )}
         </div>
+
+        {post.tags && post.tags.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {post.tags.slice(0, 5).map((tag) => (
+              <span
+                key={tag}
+                className="rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-0.5 text-[10px] font-semibold text-zinc-700"
+              >
+                #{tag}
+              </span>
+            ))}
+          </div>
+        )}
 
         {/* MEDIA */}
 

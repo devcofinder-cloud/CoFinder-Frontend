@@ -15,6 +15,8 @@ interface User {
   archetype?: string;
   completionStatus?: number;
   profileImage?: string | null;
+  profileTags?: string[];
+  overlappingTags?: string[];
   role: string;
 }
 
@@ -52,12 +54,15 @@ export default function ConnectionsPage() {
   }, []);
 
   const filteredUsers = users.filter((user) => {
-    const query = search.toLowerCase();
+    const query = search.trim().replace(/^#+/, "").toLowerCase();
+    if (!query) return true;
 
     return (
       user.name?.toLowerCase().includes(query) ||
+      user.username?.toLowerCase().includes(query) ||
       user.archetype?.toLowerCase().includes(query) ||
-      user.location?.toLowerCase().includes(query)
+      user.location?.toLowerCase().includes(query) ||
+      user.profileTags?.some((t) => t.toLowerCase().includes(query))
     );
   });
 
@@ -119,7 +124,7 @@ export default function ConnectionsPage() {
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search people..."
+                placeholder="Search people or #tags..."
                 className="h-11 w-full rounded-xl border border-zinc-200 bg-white pl-10 pr-4 text-sm text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-zinc-400"
               />
             </div>
@@ -218,6 +223,30 @@ export default function ConnectionsPage() {
                     <div className="mt-3 flex items-center gap-1.5 text-xs text-zinc-400">
                       <MapPin size={13} />
                       <span className="truncate">{user.location}</span>
+                    </div>
+                  )}
+
+                  {user.profileTags && user.profileTags.length > 0 && (
+                    <div className="mt-3 flex flex-wrap gap-1">
+                      {user.profileTags.slice(0, 5).map((tag) => (
+                        <button
+                          key={tag}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            appRouter.push(
+                              `/explore?tag=${encodeURIComponent(tag)}`,
+                            );
+                          }}
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold transition ${
+                            user.overlappingTags?.includes(tag)
+                              ? "bg-zinc-950 text-white"
+                              : "border border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-zinc-950"
+                          }`}
+                        >
+                          #{tag}
+                        </button>
+                      ))}
                     </div>
                   )}
                 </div>

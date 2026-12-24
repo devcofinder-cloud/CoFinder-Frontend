@@ -27,11 +27,14 @@ import {
   X,
   File,
   Ban,
+  Tag,
+  Check,
 } from "lucide-react";
 import { FaDiscord, FaGithub, FaLinkedin, FaTwitter } from "react-icons/fa";
 import { authStore } from "@/app/store/authStore";
 import { useRouter } from "next/navigation";
 import MyPostsPage from "../create-post/page";
+import IdeaTagEditor from "../create-post/comp/IdeaTagEditor";
 
 /* ------------------------------------------------------------------ */
 /* Static Data                                                        */
@@ -133,6 +136,11 @@ export default function ProfilePage() {
   // Mobile edit menu
   const [isEditMenuOpen, setIsEditMenuOpen] = useState(false);
 
+  // Profile tags editor
+  const [editingProfileTags, setEditingProfileTags] = useState(false);
+  const [draftProfileTags, setDraftProfileTags] = useState<string[]>([]);
+  const [savingProfileTags, setSavingProfileTags] = useState(false);
+
   const appRouter = useRouter();
 
   const {
@@ -142,7 +150,12 @@ export default function ProfilePage() {
     fetchProfessionalProfile,
     professionalProfile,
     professionalProfileLoading,
+    updateProfileTags,
   } = authStore();
+
+  useEffect(() => {
+    setDraftProfileTags((user?.profileTags || []).slice(0, 5));
+  }, [user?.profileTags]);
 
   useEffect(() => {
     fetchProfile();
@@ -404,6 +417,90 @@ export default function ProfilePage() {
               {/* Username / Name */}
               <div className="inline-block rounded-full bg-black px-6 py-2 text-sm font-semibold text-white">
                 {user?.name || "Username"}
+              </div>
+
+              {/* Relevant Profile Tags (up to 5) */}
+              <div className="mt-3">
+                <div className="flex flex-wrap items-center justify-center gap-1.5">
+                  {(user?.profileTags || []).slice(0, 5).map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() =>
+                        appRouter.push(
+                          `/explore?tag=${encodeURIComponent(tag)}`,
+                        )
+                      }
+                      className="rounded-full border border-black/10 bg-neutral-100 px-2.5 py-1 text-[11px] font-semibold text-neutral-800 transition hover:bg-black hover:text-white"
+                    >
+                      #{tag}
+                    </button>
+                  ))}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDraftProfileTags((user?.profileTags || []).slice(0, 5));
+                      setEditingProfileTags((prev) => !prev);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full border border-dashed border-neutral-300 px-2.5 py-1 text-[10px] font-semibold text-neutral-500 transition hover:border-black hover:text-black"
+                  >
+                    <Pencil className="h-2.5 w-2.5" />
+                    {user?.profileTags?.length ? "Edit tags" : "Add tags"}
+                  </button>
+                </div>
+
+                {editingProfileTags && (
+                  <div className="mt-4 text-left">
+                    <IdeaTagEditor
+                      tags={draftProfileTags}
+                      onTagsChange={setDraftProfileTags}
+                      maxTags={5}
+                      showVisibility={false}
+                      showAutoExtract={false}
+                      label="Profile Tags"
+                      disabled={savingProfileTags}
+                      resetting={savingProfileTags}
+                      onResetToAuto={async () => {
+                        try {
+                          setSavingProfileTags(true);
+                          await updateProfileTags({ resetToAuto: true });
+                          setEditingProfileTags(false);
+                        } finally {
+                          setSavingProfileTags(false);
+                        }
+                      }}
+                    />
+
+                    <div className="mt-2.5 flex justify-end gap-2">
+                      <button
+                        type="button"
+                        disabled={savingProfileTags}
+                        onClick={() => setEditingProfileTags(false)}
+                        className="rounded-xl border border-neutral-200 px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-100"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingProfileTags}
+                        onClick={async () => {
+                          try {
+                            setSavingProfileTags(true);
+                            await updateProfileTags({ tags: draftProfileTags });
+                            setEditingProfileTags(false);
+                          } finally {
+                            setSavingProfileTags(false);
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 rounded-xl bg-black px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-neutral-800 disabled:opacity-50"
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                        {savingProfileTags ? "Saving..." : "Save tags"}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Email */}

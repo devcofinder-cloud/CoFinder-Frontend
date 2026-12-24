@@ -129,6 +129,8 @@ export default function UserProfilePage() {
     fetchProfileById,
     professionalProfile,
     fetchProfessionalProfileById,
+    userPosts,
+    fetchPostsByUserId,
   } = dashboardStore();
 
   const viewTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -213,8 +215,9 @@ const viewRecordedRef = useRef(false);
 
     fetchProfileById(userId);
     fetchProfessionalProfileById(userId);
+    fetchPostsByUserId(userId);
     fetchBlockStatus(userId);
-  }, [userId, fetchProfileById, fetchBlockStatus]);
+  }, [userId, fetchProfileById, fetchPostsByUserId]);
 
   const links = [
     {
@@ -411,6 +414,23 @@ const viewRecordedRef = useRef(false);
                 {user?.name || "Username"}
               </div>
 
+              {user?.profileTags && user.profileTags.length > 0 && (
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
+                  {user.profileTags.slice(0, 5).map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() =>
+                        router.push(`/explore?tag=${encodeURIComponent(tag)}`)
+                      }
+                      className="rounded-full border border-black/10 bg-neutral-100 px-2.5 py-1 text-[11px] font-semibold text-neutral-800 transition hover:bg-black hover:text-white"
+                    >
+                      #{tag}
+                    </button>
+                  ))}
+                </div>
+              )}
+
               {user?.email && (
                 <p className="mt-3 text-xs text-neutral-500">{user.email}</p>
               )}
@@ -595,100 +615,56 @@ const viewRecordedRef = useRef(false);
                 </div>
 
                 <div className="space-y-6">
-                  {ideas.map((idea, index) => {
-                    const isLiked = likedIdeas[idea.id];
-                    const isVoted = votedIdeas[idea.id];
-                    const isBookmarked = bookmarkedIdeas[idea.id];
-
-                    return (
+                  {userPosts && userPosts.length > 0 ? (
+                    userPosts.map((ideaPost, index) => (
                       <motion.article
-                        key={idea.id}
-                        initial={{
-                          opacity: 0,
-                          y: 15,
-                        }}
-                        animate={{
-                          opacity: 1,
-                          y: 0,
-                        }}
-                        transition={{
-                          duration: 0.4,
-                          delay: 0.05 * index,
-                        }}
-                        className="rounded-3xl border border-black/10 bg-white p-8 shadow-sm"
+                        key={ideaPost._id}
+                        initial={{ opacity: 0, y: 15 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.35, delay: 0.05 * index }}
+                        onClick={() => router.push(`/post/${ideaPost._id}`)}
+                        className="cursor-pointer rounded-3xl border border-black/10 bg-white p-6 shadow-sm transition hover:border-black/30"
                       >
-                        <div className="flex items-center justify-between">
-                          <span className="rounded-full bg-neutral-100 px-3.5 py-1 text-xs font-bold text-black">
-                            {idea.tag}
-                          </span>
-
-                          <button
-                            onClick={() => toggleBookmark(idea.id)}
-                            className="text-neutral-400 transition-colors hover:text-black"
-                          >
-                            <Bookmark
-                              className={`h-4 w-4 ${
-                                isBookmarked ? "fill-black text-black" : ""
-                              }`}
-                            />
-                          </button>
-                        </div>
-
-                        <h3 className="mt-4 text-2xl font-bold text-black">
-                          {idea.title}
-                        </h3>
-
-                        <p className="mt-3 text-sm leading-relaxed text-neutral-600">
-                          {idea.body}
+                        <p className="whitespace-pre-wrap text-sm leading-relaxed text-neutral-800">
+                          {ideaPost.content || "No content available."}
                         </p>
 
-                        <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-black/10 pt-6">
-                          <div className="flex items-center gap-6 text-xs font-semibold text-neutral-600">
-                            {/* Like */}
-
-                            <button
-                              onClick={() => toggleLike(idea.id)}
-                              className="flex items-center gap-2 transition-colors hover:text-black"
-                            >
-                              <Heart
-                                className={`h-4 w-4 ${
-                                  isLiked ? "fill-black text-black" : ""
-                                }`}
-                              />
-
-                              <span>{idea.likes}</span>
-                            </button>
-
-                            {/* Comments */}
-
-                            <span className="flex cursor-pointer items-center gap-2 hover:text-black">
-                              <MessageSquare className="h-4 w-4" />
-                              {idea.comments}
-                            </span>
-
-                            {/* Vote */}
-
-                            <button
-                              onClick={() => toggleVote(idea.id)}
-                              className="flex items-center gap-1.5 rounded-full bg-neutral-100 px-3 py-1 transition-colors hover:bg-neutral-200"
-                            >
-                              <ArrowUp
-                                className={`h-4 w-4 ${
-                                  isVoted ? "stroke-[3]" : ""
-                                }`}
-                              />
-
-                              <span>{idea.votes}</span>
-                            </button>
+                        {ideaPost.tags && ideaPost.tags.length > 0 && (
+                          <div className="mt-4 flex flex-wrap gap-1.5">
+                            {ideaPost.tags.map((tag) => (
+                              <button
+                                key={tag}
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  router.push(
+                                    `/explore?tag=${encodeURIComponent(tag)}`,
+                                  );
+                                }}
+                                className="rounded-full border border-black/10 bg-neutral-100 px-2.5 py-1 text-[11px] font-semibold text-neutral-800 transition hover:bg-black hover:text-white"
+                              >
+                                #{tag}
+                              </button>
+                            ))}
                           </div>
+                        )}
 
-                          <button className="rounded-full bg-black px-4 py-2 text-xs font-bold text-white transition-opacity hover:opacity-90">
-                            Interested
-                          </button>
+                        <div className="mt-5 flex items-center justify-between border-t border-black/10 pt-4 text-xs font-semibold text-neutral-500">
+                          <span>{ideaPost.likes?.length || 0} likes</span>
+                          <span>{ideaPost.commentsCount || 0} comments</span>
                         </div>
                       </motion.article>
-                    );
-                  })}
+                    ))
+                  ) : (
+                    <div className="rounded-3xl border border-dashed border-black/15 bg-neutral-50 p-10 text-center">
+                      <p className="text-sm font-semibold text-neutral-700">
+                        No public ideas shared yet
+                      </p>
+                      <p className="mt-1 text-xs text-neutral-500">
+                        When this founder publishes public ideas, they will appear here.
+                      </p>
+                    </div>
+                  )}
                 </div>
               </TabPanel>
             )}

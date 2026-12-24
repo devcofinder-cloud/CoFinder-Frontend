@@ -33,9 +33,11 @@ export interface SearchResults {
   query: string;
   users: SearchUser[];
   posts: SearchPost[];
+  tags?: { tag: string; count: number }[];
   counts: {
     users: number;
     posts: number;
+    tags?: number;
     total: number;
   };
 }
@@ -73,6 +75,8 @@ export interface Post {
   hasDownvoted?: boolean;
 
   commentsCount: number;
+  visibility?: "public" | "private";
+  tags?: string[];
   isDeleted: boolean;
   createdAt: string;
   updatedAt: string;
@@ -91,6 +95,8 @@ export interface User {
   age: number;
   gender: string;
   archetype: string;
+  profileTags?: string[];
+  overlappingTags?: string[];
   about?: string;
   completionStatus: number;
   role: string;
@@ -175,6 +181,8 @@ export interface UserProfileData {
 
 export interface RecommendedUser extends User {
   recommendationScore?: number;
+  overlappingTags?: string[];
+  overlappingTagCount?: number;
 }
 
 interface DashboardState {

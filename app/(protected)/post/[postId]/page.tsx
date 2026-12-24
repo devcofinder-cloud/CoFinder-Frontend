@@ -18,9 +18,21 @@ import {
   ThumbsDown,
   Flag,
   Ban,
+  Lock,
+  Globe,
+  Pencil,
+  Check,
+  Sparkles,
+  ArrowUpRight,
 } from "lucide-react";
 
 import { dashboardStore } from "@/app/store/dashboardStore";
+import { authStore } from "@/app/store/authStore";
+import {
+  getSimilarPosts,
+  updatePost as updatePostService,
+} from "@/app/services/posts.service";
+import IdeaTagEditor from "@/app/(protected)/create-post/comp/IdeaTagEditor";
 import { useSafetyStore } from "@/app/store/safetyStore";
 import {
   BlockConfirmModal,
@@ -105,6 +117,14 @@ export default function PostDetailsPage() {
   const { blockStatusMap, blockingUserId, blockUser, unblockUser, fetchBlockStatus } =
     useSafetyStore();
 
+  const [editingTags, setEditingTags] = useState(false);
+  const [draftTags, setDraftTags] = useState<string[]>([]);
+  const [draftVisibility, setDraftVisibility] = useState<"public" | "private">("public");
+  const [savingTags, setSavingTags] = useState(false);
+
+  const [similarIdeas, setSimilarIdeas] = useState<any[]>([]);
+  const [loadingSimilar, setLoadingSimilar] = useState(false);
+
   useEffect(() => {
     const user = localStorage.getItem("user");
 
@@ -160,6 +180,26 @@ export default function PostDetailsPage() {
 
     loadVotes();
   }, [postId, post]);
+
+  useEffect(() => {
+    if (!post?._id) return;
+    setDraftTags(post.tags || []);
+    setDraftVisibility(post.visibility === "private" ? "private" : "public");
+
+    const loadSimilar = async () => {
+      try {
+        setLoadingSimilar(true);
+        const res = await getSimilarPosts(post._id, 2, 6);
+        setSimilarIdeas(Array.isArray(res?.data) ? res.data : []);
+      } catch {
+        setSimilarIdeas([]);
+      } finally {
+        setLoadingSimilar(false);
+      }
+    };
+
+    loadSimilar();
+  }, [post?._id, post?.tags?.join(",")]);
 
   const handleLike = async () => {
     if (!post || !userId) return;
@@ -528,15 +568,34 @@ export default function PostDetailsPage() {
             </div>
           </div>
 
-          <p className="text-[10px] text-zinc-400">
-            {post.createdAt
-              ? new Date(post.createdAt).toLocaleDateString("en-IN", {
-                  day: "numeric",
-                  month: "short",
-                  year: "numeric",
-                })
-              : ""}
-          </p>
+          <div className="flex items-center gap-2">
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                post.visibility === "private"
+                  ? "bg-zinc-950 text-white"
+                  : "bg-zinc-100 text-zinc-600"
+              }`}
+            >
+              {post.visibility === "private" ? (
+                <>
+                  <Lock size={10} /> Private
+                </>
+              ) : (
+                <>
+                  <Globe size={10} /> Public
+                </>
+              )}
+            </span>
+            <p className="text-[10px] text-zinc-400">
+              {post.createdAt
+                ? new Date(post.createdAt).toLocaleDateString("en-IN", {
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                  })
+                : ""}
+            </p>
+          </div>
         </div>
 
         {/* Post Text */}
@@ -547,6 +606,98 @@ export default function PostDetailsPage() {
             </p>
           </div>
         )}
+
+        {/* Tags + Inline Tag Editor for Owner */}
+        <div className="mt-4">
+          {!editingTags ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(post.tags || []).map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() =>
+                    router.push(`/explore?tag=${encodeURIComponent(tag)}`)
+                  }
+                  className="rounded-full border border-zinc-200 bg-zinc-50 px-3 py-1 text-xs font-semibold text-zinc-700 transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white"
+                >
+                  #{tag}
+                </button>
+              ))}
+
+              {isOwnPost && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDraftTags(post.tags || []);
+                    setDraftVisibility(
+                      post.visibility === "private" ? "private" : "public",
+                    );
+                    setEditingTags(true);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full border border-dashed border-zinc-300 px-3 py-1 text-xs font-semibold text-zinc-500 transition hover:border-black hover:text-black"
+                >
+                  <Pencil size={11} />
+                  {post.tags?.length ? "Edit tags" : "Add tags"}
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+              <IdeaTagEditor
+                content={post.content || ""}
+                visibility={draftVisibility}
+                onVisibilityChange={setDraftVisibility}
+                tags={draftTags}
+                onTagsChange={setDraftTags}
+                disabled={savingTags}
+              />
+
+              <div className="mt-3 flex justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={savingTags}
+                  onClick={() => setEditingTags(false)}
+                  className="rounded-xl border border-zinc-200 px-3.5 py-2 text-xs font-semibold text-zinc-600 hover:bg-zinc-100"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={savingTags}
+                  onClick={async () => {
+                    try {
+                      setSavingTags(true);
+                      await updatePostService(post._id, {
+                        tags: draftTags,
+                        visibility: draftVisibility,
+                      });
+                      await fetchPostById(post._id);
+                      authStore.getState().fetchProfile();
+                      setEditingTags(false);
+                      setToast({
+                        isOpen: true,
+                        message: "Tags updated successfully",
+                        type: "success",
+                      });
+                    } catch {
+                      setToast({
+                        isOpen: true,
+                        message: "Failed to update tags",
+                        type: "error",
+                      });
+                    } finally {
+                      setSavingTags(false);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-black px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
+                >
+                  <Check size={13} />
+                  {savingTags ? "Saving..." : "Save Tags"}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
 
         {/* Media */}
         {post.media?.length > 0 && (
@@ -861,6 +1012,92 @@ export default function PostDetailsPage() {
                 </div>
               )}
             </div>
+          </section>
+        )}
+
+        {/* Similar Ideas from Other Founders (2-5 overlapping tags) */}
+        {(loadingSimilar || similarIdeas.length > 0) && (
+          <section className="mt-8 border-t border-zinc-200 pt-6">
+            <div className="mb-4 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-zinc-950 text-white">
+                  <Sparkles size={15} />
+                </div>
+                <div>
+                  <h2 className="text-sm font-bold text-zinc-950">
+                    Similar Ideas from Other Founders
+                  </h2>
+                  <p className="text-[11px] text-zinc-500">
+                    Ideas sharing 2–5 overlapping tags
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {loadingSimilar ? (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {[1, 2].map((i) => (
+                  <div
+                    key={i}
+                    className="h-32 animate-pulse rounded-2xl border border-zinc-200 bg-zinc-50"
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {similarIdeas.map((item) => (
+                  <div
+                    key={item._id}
+                    onClick={() => router.push(`/post/${item._id}`)}
+                    className="group cursor-pointer rounded-2xl border border-zinc-200 bg-white p-4 transition hover:border-zinc-950 hover:shadow-md"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        {item.author?.profileImage ? (
+                          <img
+                            src={item.author.profileImage}
+                            alt={item.author.name}
+                            className="h-7 w-7 shrink-0 rounded-full object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-zinc-950 text-[10px] font-bold text-white">
+                            {(item.author?.name || "U").charAt(0).toUpperCase()}
+                          </div>
+                        )}
+                        <span className="truncate text-xs font-semibold text-zinc-900">
+                          {item.author?.displayName || item.author?.name || "Founder"}
+                        </span>
+                      </div>
+
+                      <span className="shrink-0 rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-bold text-zinc-700">
+                        {item.matchCount} similar {item.matchCount === 1 ? "tag" : "tags"}
+                      </span>
+                    </div>
+
+                    <p className="mt-2.5 line-clamp-2 text-xs leading-5 text-zinc-700">
+                      {item.content || "Media post"}
+                    </p>
+
+                    <div className="mt-3 flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap gap-1">
+                        {(item.matchedTags || []).slice(0, 5).map((tag: string) => (
+                          <span
+                            key={tag}
+                            className="rounded-full bg-zinc-950 px-2 py-0.5 text-[10px] font-semibold text-white"
+                          >
+                            #{tag}
+                          </span>
+                        ))}
+                      </div>
+                      <ArrowUpRight
+                        size={14}
+                        className="shrink-0 text-zinc-300 transition group-hover:text-zinc-950"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </section>
         )}
       </div>

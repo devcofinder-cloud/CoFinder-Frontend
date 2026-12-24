@@ -4,6 +4,7 @@ import { persist } from "zustand/middleware";
 import {
   getProfile,
   editProfile,
+  updateProfileTags as updateProfileTagsApi,
   getProfessionalProfile,
   updateProfessionalProfile as updateProfessionalProfileApi,
   UpdateProfessionalProfilePayload,
@@ -22,6 +23,8 @@ interface User {
   age?: number;
   gender?: string;
   archetype?: string;
+  profileTags?: string[];
+  profileTagsCustom?: boolean;
   role: string;
   googleId: string | null;
   provider: string;
@@ -77,6 +80,10 @@ interface UserStore {
   fetchProfessionalProfile: () => Promise<void>;
 
   updateProfile: (data: UpdatePayload) => Promise<void>;
+  updateProfileTags: (payload: {
+    tags?: string[];
+    resetToAuto?: boolean;
+  }) => Promise<void>;
 
   updateProfessionalProfile: (
     data: UpdateProfessionalProfilePayload,
@@ -99,6 +106,19 @@ export const authStore = create<UserStore>()(
 
       setUser: (user) => {
         set({ user });
+      },
+
+      updateProfileTags: async (payload) => {
+        try {
+          set({ updatingProfile: true });
+          const response = await updateProfileTagsApi(payload);
+          const updatedUser = response?.data ?? response;
+          if (updatedUser?._id) {
+            set({ user: updatedUser });
+          }
+        } finally {
+          set({ updatingProfile: false });
+        }
       },
 
       fetchProfile: async () => {

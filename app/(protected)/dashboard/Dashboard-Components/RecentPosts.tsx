@@ -220,6 +220,19 @@ export default function RecentlyPosted({
                       </div>
                     )}
 
+                    {post.tags && post.tags.length > 0 && (
+                      <div className="mt-2.5 flex flex-wrap gap-1.5">
+                        {post.tags.slice(0, 4).map((tag) => (
+                          <span
+                            key={tag}
+                            className="rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-0.5 text-[10px] font-semibold text-zinc-600"
+                          >
+                            #{tag}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
                     {post.media?.length > 0 && (
                       <div className="mt-4 max-w-xl overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50">
                         {post.media.length === 1 &&
